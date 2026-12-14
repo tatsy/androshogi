@@ -77,6 +77,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
 
     private BoardView boardView;
+    private VariationDialog variation;
     private TextView blackInfoView;
     private TextView whiteInfoView;
     private TextView blackScoreView;
@@ -335,6 +336,7 @@ public class MainActivity extends AppCompatActivity {
         // singleTask: a share while the app is running lands here.
         super.onNewIntent(intent);
         setIntent(intent);
+        if (variation != null) variation.close();
         handleIncomingIntent(intent);
     }
 
@@ -373,6 +375,10 @@ public class MainActivity extends AppCompatActivity {
         session.addEngineUpdateListener((board, infos) -> {
             // A failed session can still have callbacks queued on the main thread.
             if (engine != session) {
+                return;
+            }
+            if (variation != null) {
+                variation.onInfo(board, infos);
                 return;
             }
             // Only paint updates for the position on screen. A search for a
@@ -565,6 +571,7 @@ public class MainActivity extends AppCompatActivity {
             analysisRun.abandon();
             analysisRun = null;
         }
+        if (variation != null) variation.close();
         engine.shutdown();
         engine = null;
         moveSoundPlayer.release();
@@ -658,6 +665,14 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             } else if (itemId == R.id.share_kifu) {
                 shareKif();
+                return true;
+            } else if (itemId == R.id.variation_board) {
+                List<List<String>> lines = new java.util.ArrayList<>();
+                PositionAnalysis result = game.analysis().get(game.record().currentPly());
+                if (result != null) {
+                    for (EngineInfo info : result.infos()) if (info.hasPv()) lines.add(info.pv());
+                }
+                openVariation(lines);
                 return true;
             } else if (itemId == R.id.backup) {
                 if (requireIdleNavigation()) chooseArchive();
@@ -762,6 +777,26 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show();
             });
         });
+    }
+
+    void openVariation(List<List<String>> lines) {
+        if (variation != null || initialGameLoadPending || !requireIdleNavigation()) return;
+        if (engine.isSearching()) {
+            Toast.makeText(this, R.string.engine_busy, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        GameRecord source = game.record();
+        long origin = source.currentNodeId();
+        variation = new VariationDialog(this, boardView.getSFEN(), boardView.isUpsideDown(),
+                engine, lines, moves -> {
+                    if (source != game.record() || source.currentNodeId() != origin || moves.isEmpty()) return;
+                    invalidatePendingGameLoad();
+                    clearLeafUndo();
+                    for (int move : moves) source.playVariation(move);
+                    showRecord();
+                    saveGame();
+                }, () -> variation = null);
+        variation.show();
     }
 
     private void showMistakes() {
