@@ -17,6 +17,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Inspect failed run on dev
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49331238938 --name androidTest-reports --dir "$RUNNER_TEMP/previous"
+          python3 - <<'PYTHON'
+          import html, os, pathlib, re
+          for path in pathlib.Path(os.environ["RUNNER_TEMP"], "previous").rglob("*.html"):
+              text = path.read_text()
+              for block in re.findall(r"<pre[^>]*>(.*?)</pre>", text, re.S):
+                  print(path.name)
+                  for line in html.unescape(re.sub("<[^>]*>", "", block)).splitlines()[:32]:
+                      print("test |", line[:500])
+          PYTHON
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -132,6 +149,20 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-metrics
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest
+
+      - name: Show failed Android tests in the job log
+        if: failure()
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for path in Path("app/build/outputs/androidTest-results").rglob("TEST-*.xml"):
+              for case in ET.parse(path).iter("testcase"):
+                  for failure in case.findall("failure") + case.findall("error"):
+                      print("Failed test:", case.get("classname"), case.get("name"))
+                      for line in (failure.text or failure.get("message", "")).splitlines()[:25]:
+                          print("test |", line[:500])
+          PYTHON
 
       - name: Upload test reports
         if: always()
