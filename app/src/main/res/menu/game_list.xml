@@ -13,4 +13,5 @@
         android:icon="@drawable/ic_delete"
         app:iconTint="?attr/colorOnSurface"
         android:title="@string/game_list_delete_action" app:showAsAction="always" />
+    <item android:id="@+id/game_filter" android:title="検索" app:showAsAction="ifRoom" />
 </menu>

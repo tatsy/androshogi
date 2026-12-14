@@ -14,7 +14,11 @@ import android.widget.Spinner;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 final class AnalysisDialog {
-    static void show(Context context, ParameterCallback callback) {
+    interface Callback {
+        void onParameterSet(int time, int multiPv, ConsiderStart start, int end, boolean skip);
+    }
+
+    static void show(Context context, Callback callback) {
         LayoutInflater inflater = LayoutInflater.from(context);
         View dialogView = inflater.inflate(R.layout.dialog_engine_parameters, null);
 
@@ -50,7 +54,9 @@ final class AnalysisDialog {
         MaterialAlertDialogBuilder builder =
                 new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog);
         builder.setTitle("棋譜検討");
-        builder.setView(dialogView);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.addView(dialogView);
+        builder.setView(scroll);
         builder.setPositiveButton("OK", (dialog, which) -> {
             // Get the selected item's position
             int selectedPosition = timeSpinner.getSelectedItemPosition();
@@ -66,7 +72,10 @@ final class AnalysisDialog {
             ConsiderStart start = selectedId == R.id.radio_beginning ? ConsiderStart.BEGINNING : ConsiderStart.CURRENT;
 
             // Pass the parameters back using the callback
-            callback.onParameterSet(timeValue, multiPv, start);
+            String end = ((android.widget.EditText) dialogView.findViewById(R.id.end_ply)).getText().toString();
+            boolean skip = ((android.widget.CheckBox) dialogView.findViewById(R.id.skip_analyzed)).isChecked();
+            callback.onParameterSet(timeValue, multiPv, start,
+                    end.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(end), skip);
         });
         builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
 

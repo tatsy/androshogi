@@ -36,6 +36,21 @@ public final class GameRecord {
     });
     private long nextNodeId = 1;
     private String eventName;
+    private String title = "";
+    private String opening = "";
+
+    public String title() { return title; }
+    public String opening() { return opening; }
+    public void setLabels(String title, String opening) {
+        this.title = cleanLabel(title);
+        this.opening = cleanLabel(opening);
+        editVersion++;
+    }
+
+    private static String cleanLabel(String value) {
+        return value == null ? "" : value.replace('\r', ' ').replace('\n', ' ').trim();
+    }
+
     private String blackName;
     private String whiteName;
     private int currentPly;
@@ -99,6 +114,8 @@ public final class GameRecord {
         }
         selectedChildren.putAll(other.selectedChildren);
         nextNodeId = other.nextNodeId;
+        title = other.title;
+        opening = other.opening;
         editVersion = other.editVersion;
         rebuildRoute();
         currentPly = other.currentPly;

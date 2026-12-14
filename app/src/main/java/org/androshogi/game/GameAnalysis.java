@@ -54,6 +54,21 @@ public final class GameAnalysis {
         return record.node(nodeId) == null ? null : results.get(nodeId);
     }
 
+    /** 1 = questionable, 2 = serious. Only compare adjacent scored positions. */
+    public int mistake(int ply) {
+        return severity(get(ply - 1), get(ply));
+    }
+
+    public static int severity(PositionAnalysis before, PositionAnalysis after) {
+        if (before == null || after == null || !before.hasScore() || !after.hasScore()) return 0;
+        boolean white = PositionAnalysis.isWhiteToMove(before.sfen());
+        int sign = white ? -1 : 1;
+        if (after.isMate() && after.scoreForBlack() * sign < 0
+                && !(before.isMate() && before.scoreForBlack() * sign < 0)) return 2;
+        double loss = sign * (before.winRateForBlack() - after.winRateForBlack());
+        return loss >= .20 ? 2 : loss >= .10 ? 1 : 0;
+    }
+
     public boolean has(int ply) { return get(ply) != null; }
     public int count() { return entries().size(); }
 

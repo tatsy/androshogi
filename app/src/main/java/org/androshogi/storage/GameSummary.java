@@ -10,6 +10,7 @@ public final class GameSummary {
     public final long createdAt;
     public final long updatedAt;
     public final boolean saved;
+    public final String title, event, opening;
 
     public GameSummary(String id, String blackName, String whiteName, int moveCount,
                        int analyzedCount, long createdAt, long updatedAt) {
@@ -18,6 +19,15 @@ public final class GameSummary {
 
     public GameSummary(String id, String blackName, String whiteName, int moveCount,
                        int analyzedCount, long createdAt, long updatedAt, boolean saved) {
+        this(id, blackName, whiteName, moveCount, analyzedCount, createdAt, updatedAt, saved, "", "", "");
+    }
+
+    GameSummary(String id, String blackName, String whiteName, int moveCount,
+                int analyzedCount, long createdAt, long updatedAt, boolean saved,
+                String title, String event, String opening) {
+        this.title = title;
+        this.event = event;
+        this.opening = opening;
         this.id = id;
         this.blackName = blackName;
         this.whiteName = whiteName;
@@ -29,6 +39,6 @@ public final class GameSummary {
     }
 
     public GameSummary withSaved(boolean value) {
-        return new GameSummary(id, blackName, whiteName, moveCount, analyzedCount, createdAt, updatedAt, value);
+        return new GameSummary(id, blackName, whiteName, moveCount, analyzedCount, createdAt, updatedAt, value, title, event, opening);
     }
 }

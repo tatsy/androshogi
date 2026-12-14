@@ -659,6 +659,12 @@ public class MainActivity extends AppCompatActivity {
             } else if (itemId == R.id.share_kifu) {
                 shareKif();
                 return true;
+            } else if (itemId == R.id.backup) {
+                if (requireIdleNavigation()) chooseArchive();
+                return true;
+            } else if (itemId == R.id.mistakes) {
+                if (requireIdleNavigation()) showMistakes();
+                return true;
             } else if (itemId == R.id.action_settings) {
                 // 設定ページの表示
                 Intent intent = new Intent(this, SettingsActivity.class);
@@ -674,11 +680,12 @@ public class MainActivity extends AppCompatActivity {
     private void editGameInformation() {
         if (initialGameLoadPending) return;
         GameRecord record = game.record();
-        PlayerNamesDialog.show(this, record.eventName(), record.blackName(), record.whiteName(),
-                (event, black, white) -> {
+        PlayerNamesDialog.show(this, record,
+                (event, black, white, title, opening) -> {
             if (game.record() != record) return;
             clearLeafUndo();
             record.setGameInformation(event, black, white);
+            record.setLabels(title, opening);
             moveListAdapter.refreshLabels();
             refresh();
             saveGame();
@@ -722,6 +729,65 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Chooses the next move from the currently displayed branch point. */
+    private final ActivityResultLauncher<String> backupPicker = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/zip"), uri -> archive(uri, false));
+    private final ActivityResultLauncher<String[]> restorePicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> archive(uri, true));
+
+    private void chooseArchive() {
+        new MaterialAlertDialogBuilder(this).setTitle("バックアップと復元")
+                .setMessage("保存済みと履歴、解析結果、設定をまとめます。復元すると設定は置き換わります。同じIDの棋譜は上書きしません。")
+                .setPositiveButton("書き出す", (d,w) -> saveGame(() -> backupPicker.launch("AndroShogi.zip")))
+                .setNeutralButton("復元する", (d,w) -> saveGame(() -> restorePicker.launch(new String[]{"*/*"})))
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void archive(Uri uri, boolean restore) {
+        if (uri == null) return;
+        Toast.makeText(this, "処理中です", Toast.LENGTH_SHORT).show();
+        io.execute(() -> {
+            org.androshogi.storage.GameBackup backup = new org.androshogi.storage.GameBackup(this);
+            String result;
+            try {
+                result = restore ? backup.restore(getContentResolver().openInputStream(uri))
+                        : backup.write(getContentResolver().openOutputStream(uri, "wt")) + "件を書き出しました";
+            } catch (Exception ex) {
+                Log.w(TAG, "Archive operation failed", ex);
+                result = "処理を完了できませんでした。ファイルと空き容量を確認してください。";
+            }
+            String message = result;
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                if (restore) { refreshEngineConfiguration(); applySettings(); }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    private void showMistakes() {
+        GameRecord record = game.record();
+        List<String> labels = new java.util.ArrayList<>();
+        List<Integer> plies = new java.util.ArrayList<>();
+        for (int ply = 1; ply <= record.length(); ply++) {
+            int severity = game.analysis().mistake(ply);
+            if (severity == 0) continue;
+            PositionAnalysis before = game.analysis().get(ply - 1);
+            String best = before.bestMoveUsi();
+            List<Integer> line = best == null ? Collections.emptyList()
+                    : org.androshogi.shogi.Position.line(before.sfen(), Collections.singletonList(best));
+            labels.add(ply + "手目 " + moveListAdapter.describeMove(ply - 1)
+                    + (severity == 2 ? "　悪手候補" : "　疑問手候補")
+                    + (line.isEmpty() ? "" : "\n最善手候補 " + new Move(line.get(0))));
+            plies.add(ply);
+        }
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this).setTitle("悪手・疑問手の候補");
+        if (labels.isEmpty()) dialog.setMessage("連続して解析した局面で該当する手がありません。");
+        else dialog.setItems(labels.toArray(new String[0]), (d,i) -> {
+            if (record == game.record()) boardView.seekTo(plies.get(i));
+        });
+        dialog.setNegativeButton(android.R.string.cancel, null).show();
+    }
+
     private void showBranchDialog() {
         if (!requireIdleNavigation()) return;
         GameRecord record = game.record();
@@ -1379,7 +1445,11 @@ public class MainActivity extends AppCompatActivity {
         if (!requireReadyEngine()) {
             return;
         }
-        showParameterDialog(this, (time, multiPv, start) -> {
+        AnalysisDialog.show(this, (time, multiPv, start, end, skip) -> {
+            if (start == ConsiderStart.CURRENT && end < game.record().currentPly()) {
+                Toast.makeText(this, "終了手数が開始局面より前です", Toast.LENGTH_SHORT).show();
+                return;
+            }
             // 開始局面から検討なら局面を最初に戻す
             if (start == ConsiderStart.BEGINNING) {
                 boardView.setStartBoard();
@@ -1387,12 +1457,12 @@ public class MainActivity extends AppCompatActivity {
 
             Toast.makeText(this, R.string.analysis_started, Toast.LENGTH_SHORT).show();
             Log.d(TAG, "自動検討時間: " + time + "ms");
-            startAutoAnalysis(time, multiPv);
+            startAutoAnalysis(time, multiPv, end, skip);
         });
     }
 
     /** Connects the view and engine to the UI-independent analysis state machine. */
-    private void startAutoAnalysis(int timePerMoveMs, int multiPv) {
+    private void startAutoAnalysis(int timePerMoveMs, int multiPv, int end, boolean skip) {
         clearLeafUndo();
         final GameRecord searchedRecord = game.record();
         final EngineSession session = engine;
@@ -1445,14 +1515,14 @@ public class MainActivity extends AppCompatActivity {
             }
         };
         analysisRun = new AnalysisController(searchedRecord, timePerMoveMs,
-                searcher, position, listener);
+                searcher, position, listener, end, ply -> skip && game.analysis().has(ply));
         boardView.setInputLocked(true);
         analysisPanel.setVisibility(View.VISIBLE);
         analysisRun.start();
     }
 
     void showParameterDialog(Context context, ParameterCallback callback) {
-        AnalysisDialog.show(context, callback);
+        AnalysisDialog.show(context, (time, count, start, end, skip) -> callback.onParameterSet(time, count, start));
     }
 
     @Override

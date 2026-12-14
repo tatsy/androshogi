@@ -67,6 +67,22 @@ public class GameStoreCollectionsTest {
         assertEquals(2, store.loadLast().record.node(GameRecord.ROOT_ID).childIds().size());
     }
 
+    @Test public void restoredBranchIsValidatedAndDuplicateIdCannotOverwrite() throws Exception {
+        String sfen = org.androshogi.shogi.Shogi.STARTING_SFEN;
+        GameRecord record = new GameRecord(sfen, "B", "W");
+        for (String usi : new String[]{"7g7f", "2g2f"}) {
+            record.seekStart();
+            record.playVariation(org.androshogi.shogi.Position.line(sfen,
+                    java.util.Collections.singletonList(usi)).get(0));
+        }
+        SavedGame original = new SavedGame(id, 1, 2, record, new GameAnalysis(record), true);
+        GameBackup.validate(original);
+        assertTrue(store.importNew(original));
+        assertFalse(store.importNew(game(id)));
+        assertTrue(store.load(id).saved);
+        assertEquals(2, store.load(id).record.node(0).childIds().size());
+    }
+
     private JSONObject document() throws Exception {
         return new JSONObject(new String(Files.readAllBytes(
                 new File(context.getFilesDir(), "games/" + id + ".json").toPath()), StandardCharsets.UTF_8));

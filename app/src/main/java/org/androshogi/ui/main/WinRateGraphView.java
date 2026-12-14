@@ -180,6 +180,8 @@ public class WinRateGraphView extends View {
         }
     }
 
+    private final Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     private void drawWinRate(Canvas canvas) {
         float baseline = yOf(0.5);
         linePath.reset();
@@ -218,7 +220,11 @@ public class WinRateGraphView extends View {
         // Single analyzed positions have no segment to draw; mark them with a dot.
         for (int ply = 0; ply <= length; ply++) {
             PositionAnalysis a = analysis.get(ply);
-            if (a != null && a.hasScore() && isIsolated(ply)) {
+            int severity = analysis.mistake(ply);
+            if (severity > 0) {
+                marker.setColor(severity == 2 ? 0xffdc4545 : 0xffe69c16);
+                canvas.drawCircle(xOf(ply), yOf(a.winRateForBlack()), 4 * density, marker);
+            } else if (a != null && a.hasScore() && isIsolated(ply)) {
                 canvas.drawCircle(xOf(ply), yOf(a.winRateForBlack()), 2.5f * density, linePaint);
             }
         }

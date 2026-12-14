@@ -63,6 +63,8 @@ public class GameListActivity extends AppCompatActivity {
     private final Set<String> selectedIds = new HashSet<>();
     private GameListViewModel model;
     private GameListViewModel.State state;
+    private String query = "";
+    private int filter, sort;
     private boolean selecting;
     private boolean dialogOpen;
     private int handledOperationVersion;
@@ -88,6 +90,9 @@ public class GameListActivity extends AppCompatActivity {
 
         currentId = getIntent().getStringExtra(EXTRA_CURRENT_ID);
         if (savedInstanceState != null) {
+            query = savedInstanceState.getString("query", "");
+            filter = savedInstanceState.getInt("filter");
+            sort = savedInstanceState.getInt("sort");
             selecting = savedInstanceState.getBoolean(STATE_SELECTING);
             currentDeleted = savedInstanceState.getBoolean(EXTRA_CURRENT_DELETED);
             handledOperationVersion = savedInstanceState.getInt(STATE_OPERATION_VERSION);
@@ -137,6 +142,9 @@ public class GameListActivity extends AppCompatActivity {
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle out) {
+        out.putString("query", query);
+        out.putInt("filter", filter);
+        out.putInt("sort", sort);
         out.putBoolean(STATE_SELECTING, selecting);
         out.putBoolean(EXTRA_CURRENT_DELETED, currentDeleted);
         out.putInt(STATE_OPERATION_VERSION, handledOperationVersion);
@@ -165,8 +173,18 @@ public class GameListActivity extends AppCompatActivity {
         currentDeleted |= state.deletedIds.contains(currentId);
         visibleGames.clear();
         for (GameSummary game : state.games) {
-            if (game.saved == showSaved) visibleGames.add(game);
+            if (game.saved != showSaved || (filter == 1 && game.analyzedCount == 0)
+                    || (filter == 2 && game.analyzedCount > 0)) continue;
+            if (!query.isEmpty()) {
+                String text = game.title + " " + game.event + " " + game.opening + " "
+                        + game.blackName + " " + game.whiteName + " "
+                        + java.time.Instant.ofEpochMilli(game.createdAt)
+                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+                if (!text.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) continue;
+            }
+            visibleGames.add(game);
         }
+        if (sort == 1) visibleGames.sort((a,b) -> Long.compare(b.createdAt, a.createdAt));
         if (!state.busy) {
             Set<String> available = new HashSet<>();
             for (GameSummary game : visibleGames) available.add(game.id);
@@ -198,6 +216,39 @@ public class GameListActivity extends AppCompatActivity {
         updateToolbar();
     }
 
+    private void showFilter() {
+        android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+        form.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = (int)(20 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, 0, pad, 0);
+        android.widget.EditText text = new android.widget.EditText(this);
+        text.setHint("名前・棋戦・タイトル・戦型・作成日（年-月-日）");
+        text.setText(query);
+        form.addView(text);
+        android.widget.Spinner status = choices(form, filter, "すべて", "解析結果あり", "解析結果なし");
+        android.widget.Spinner order = choices(form, sort, "更新日時順", "作成日時順");
+        new MaterialAlertDialogBuilder(this).setTitle("検索と並べ替え").setView(form)
+                .setPositiveButton("適用", (d,w) -> {
+                    query = text.getText().toString().trim();
+                    filter = status.getSelectedItemPosition();
+                    sort = order.getSelectedItemPosition();
+                    showState(state);
+                }).setNeutralButton("解除", (d,w) -> {
+                    query = "";
+                    filter = sort = 0;
+                    showState(state);
+                }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private android.widget.Spinner choices(android.widget.LinearLayout parent, int index, String... options) {
+        android.widget.Spinner spinner = new android.widget.Spinner(this);
+        spinner.setAdapter(new android.widget.ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, options));
+        spinner.setSelection(index);
+        parent.addView(spinner);
+        return spinner;
+    }
+
     private void refreshSelection() {
         adapter.notifyDataSetChanged();
         updateToolbar();
@@ -208,7 +259,8 @@ public class GameListActivity extends AppCompatActivity {
             getSupportActionBar().setTitle(selecting
                     ? getString(R.string.game_list_selected_count, selectedIds.size())
                     : getString(R.string.game_list));
-            getSupportActionBar().setSubtitle(busy() ? getString(R.string.game_list_busy) : null);
+            getSupportActionBar().setSubtitle(busy() ? getString(R.string.game_list_busy) :
+                    (!query.isEmpty() || filter != 0 ? "絞り込み中 " + query : null));
         }
         invalidateOptionsMenu();
     }
@@ -221,6 +273,7 @@ public class GameListActivity extends AppCompatActivity {
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        menu.findItem(R.id.game_filter).setVisible(!selecting).setEnabled(!busy());
         menu.findItem(R.id.game_select).setVisible(!selecting).setEnabled(!busy() && adapter.getItemCount() > 0);
         menu.findItem(R.id.game_select_all).setVisible(selecting).setEnabled(!busy())
                 .setTitle(selectedIds.size() == adapter.getItemCount()
@@ -234,6 +287,10 @@ public class GameListActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
+        if (id == R.id.game_filter) {
+            showFilter();
+            return true;
+        }
         if (id == R.id.game_select || id == R.id.game_select_all || id == R.id.game_delete_selected
                 || id == R.id.game_move_selected) {
             if (busy()) return true;
@@ -342,7 +399,8 @@ public class GameListActivity extends AppCompatActivity {
             if (game.id.equals(currentId) && !currentDeleted) {
                 players += getString(R.string.game_list_current);
             }
-            holder.players.setText(players);
+            String labels = (game.title + " " + game.opening).trim();
+            holder.players.setText(labels.isEmpty() ? players : labels + "  " + players);
             holder.details.setText(getString(R.string.game_list_details,
                     game.moveCount, game.analyzedCount, dateFormat.format(new Date(game.updatedAt))));
             holder.itemView.setEnabled(!busy());

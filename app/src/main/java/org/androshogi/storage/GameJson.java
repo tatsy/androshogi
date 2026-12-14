@@ -37,6 +37,8 @@ public final class GameJson {
         root.put("createdAt", game.createdAt);
         root.put("updatedAt", game.updatedAt);
         GameRecord record = game.record;
+        root.put("title", record.title());
+        root.put("opening", record.opening());
         root.put("event", record.eventName());
         root.put("black", record.blackName());
         root.put("white", record.whiteName());
@@ -83,7 +85,8 @@ public final class GameJson {
         JSONArray analysis = root.optJSONArray("analysis");
         return new GameSummary(root.getString("id"), record.blackName(), record.whiteName(),
                 record.length(), analysis == null ? 0 : analysis.length(),
-                root.optLong("createdAt", 0), root.optLong("updatedAt", 0), root.optBoolean("saved", true));
+                root.optLong("createdAt", 0), root.optLong("updatedAt", 0), root.optBoolean("saved", true),
+                root.optString("title", ""), record.eventName(), root.optString("opening", ""));
     }
 
     /** Missing metadata belongs to the existing saved collection, including formats 1 and 2. */
@@ -105,6 +108,7 @@ public final class GameJson {
         JSONObject root = new JSONObject(json);
         int format = checkFormat(root);
         GameRecord record = readRecord(root, format);
+        record.setLabels(root.optString("title", ""), root.optString("opening", ""));
         GameAnalysis analysis = new GameAnalysis(record);
         JSONArray entries = root.optJSONArray("analysis");
         if (entries != null) {

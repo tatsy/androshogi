@@ -198,6 +198,17 @@ public final class GameStore {
         }
     }
 
+    /** Import only missing records, without changing the resume pointer or the saved flag. */
+    boolean importNew(SavedGame game) throws IOException, JSONException {
+        if (!SAFE_ID.matcher(game.id).matches()) throw new IOException("invalid id");
+        synchronized (WRITE_LOCK) {
+            if (fileFor(game.id).exists()) return false;
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create games");
+            writeAtomically(fileFor(game.id), GameJson.write(game));
+            return true;
+        }
+    }
+
     private File fileFor(String id) {
         return new File(dir, id + ".json");
     }

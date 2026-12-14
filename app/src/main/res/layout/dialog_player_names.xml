@@ -48,4 +48,8 @@
             android:singleLine="true"
             android:imeOptions="actionDone" />
     </com.google.android.material.textfield.TextInputLayout>
+    <EditText android:id="@+id/record_title" android:hint="棋譜タイトル"
+        android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <EditText android:id="@+id/opening" android:hint="戦型"
+        android:singleLine="true" android:layout_width="match_parent" android:layout_height="wrap_content"/>
 </LinearLayout>

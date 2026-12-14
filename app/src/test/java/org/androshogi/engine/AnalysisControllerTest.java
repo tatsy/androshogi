@@ -26,6 +26,19 @@ public class AnalysisControllerTest {
         }, listener);
     }
 
+    @Test public void onlyMissingPositionsThroughInclusiveEndAreSearched() {
+        record.seekStart();
+        AnalysisController run = new AnalysisController(record, 100, engine, new AnalysisController.Position() {
+            @Override public String sfen() { return "position-" + record.currentPly(); }
+            @Override public void forward() { record.forward(); }
+        }, listener, 1, ply -> ply == 0);
+        run.start();
+        assertEquals("position-1", engine.sfen);
+        engine.complete(true);
+        assertEquals(Collections.singletonList(1), listener.saved);
+        assertEquals(AnalysisController.Status.COMPLETED, listener.status);
+    }
+
     @Test public void analyzesEveryPositionIncludingTheLast() {
         AnalysisController run = controller();
         run.start();

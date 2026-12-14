@@ -66,6 +66,11 @@
             android:title="@string/auto_analyze"/>
     </group>
 
+    <group android:orderInCategory="35">
+        <item android:id="@+id/mistakes" android:title="悪手・疑問手の候補" />
+        <item android:id="@+id/backup" android:title="バックアップと復元" />
+    </group>
+
     <group android:id="@+id/group_app" android:orderInCategory="40">
         <item
             android:id="@+id/action_settings"

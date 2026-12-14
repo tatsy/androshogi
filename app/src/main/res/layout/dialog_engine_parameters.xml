@@ -58,4 +58,8 @@
             android:layout_height="wrap_content"
             android:text="現在の局面から" />
     </RadioGroup>
+    <EditText android:id="@+id/end_ply" android:inputType="number" android:maxLength="6"
+        android:hint="終了手数（空欄は最終手）" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <CheckBox android:id="@+id/skip_analyzed" android:text="未解析局面のみ"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
 </LinearLayout>

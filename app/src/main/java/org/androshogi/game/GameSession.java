@@ -40,7 +40,8 @@ public final class GameSession {
     public void setSaved(boolean saved) { this.saved = saved; }
 
     public boolean isScratchGame() {
-        return !saved && !record.hasMoves() && analysis.count() == 0
+        return !saved && record.title().isEmpty() && record.opening().isEmpty()
+                && !record.hasMoves() && analysis.count() == 0
                 && Objects.equals(defaultBlackName, record.blackName())
                 && Objects.equals(defaultWhiteName, record.whiteName())
                 && (record.eventName() == null || record.eventName().isEmpty())

@@ -21,6 +21,22 @@ public class GameJsonTest {
     private static final String START = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
     private static final String AFTER_TWO = "lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3";
 
+    @Test public void labelsSurviveCopiesAndSummaryParsing() throws Exception {
+        SavedGame game = sampleGame();
+        game.record.setLabels("問題030", "角換わり");
+        String data = GameJson.write(game);
+        assertEquals("角換わり", new GameRecord(GameJson.read(data).record).opening());
+        assertEquals("問題030", GameJson.readSummary(data).title);
+        assertEquals("名人戦", GameJson.readSummary(data).event);
+    }
+
+    @Test public void benchmarkSummaryParsing() throws Exception {
+        String data = GameJson.write(sampleGame());
+        long start = System.nanoTime();
+        for (int i = 0; i < 1000; i++) assertEquals(3, GameJson.readSummary(data).moveCount);
+        System.out.println("1000 summaries ms=" + (System.nanoTime() - start) / 1000000);
+    }
+
     private static SavedGame sampleGame() {
         GameRecord record = new GameRecord(START, Arrays.asList(1001, 1002, 1003),
                 Arrays.asList(12, 0, 7), Arrays.asList("良い手", null, "疑問手"), "先手 太郎", "後手 花子");
