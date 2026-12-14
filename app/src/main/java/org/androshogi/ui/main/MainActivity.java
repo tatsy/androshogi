@@ -78,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     private BoardView boardView;
     private VariationDialog variation;
+    private BookDialog books;
     private TextView blackInfoView;
     private TextView whiteInfoView;
     private TextView blackScoreView;
@@ -214,6 +215,7 @@ public class MainActivity extends AppCompatActivity {
         // Show an empty board immediately; the previous session is loaded off the UI thread.
         model = new androidx.lifecycle.ViewModelProvider(this).get(MainViewModel.class);
         gameStore = model.store;
+        books = new BookDialog(this, model);
         io = model.io;
         initialGameLoadPending = model.restoring;
         game = model.session(newEmptyRecord());
@@ -665,6 +667,9 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             } else if (itemId == R.id.share_kifu) {
                 shareKif();
+                return true;
+            } else if (itemId == R.id.book) {
+                if (requireIdleNavigation() && !initialGameLoadPending) books.open(boardView.isUpsideDown());
                 return true;
             } else if (itemId == R.id.variation_board) {
                 List<List<String>> lines = new java.util.ArrayList<>();
@@ -1427,9 +1432,11 @@ public class MainActivity extends AppCompatActivity {
 
         Log.i(TAG, String.format("先手は「%s」\n", parser.blackName()));
         Log.i(TAG, String.format("後手は「%s」\n", parser.whiteName()));
-        openImportedRecord(new GameRecord(parser.getSFEN(), parser.getMoves(), parser.getTimes(),
+        GameRecord imported = new GameRecord(parser.getSFEN(), parser.getMoves(), parser.getTimes(),
                 parser.getComments(), parser.blackName(), parser.whiteName(), parser.getStartComment(),
-                parser.eventName()), R.string.kifu_loaded);
+                parser.eventName());
+        imported.setLabels("", parser.opening());
+        openImportedRecord(imported, R.string.kifu_loaded);
     }
 
     private void openImportedRecord(GameRecord record, int message) {

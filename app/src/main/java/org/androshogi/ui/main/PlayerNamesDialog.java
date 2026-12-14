@@ -25,6 +25,13 @@ final class PlayerNamesDialog {
         EditText opening = view.findViewById(R.id.opening);
         title.setText(record.title());
         opening.setText(record.opening());
+        view.findViewById(R.id.detect_opening).setOnClickListener(v -> {
+            org.androshogi.opening.Opening result =
+                    org.androshogi.opening.Opening.classify(record, record.length());
+            if (!result.label().isEmpty()) opening.setText(result.label());
+            android.widget.TextView details = view.findViewById(R.id.opening_result);
+            details.setText(result.details() + (result.label().isEmpty() ? "。手動で入力してください。" : ""));
+        });
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
         scroll.addView(view);
         event.setText(record.eventName());

@@ -380,7 +380,7 @@ public class BoardView extends View implements EngineUpdateListener {
             for (int i = 0; i < nSuggestion; i++) {
                 float alpha = Math.max(0.2f, 0.9f * (float) Math.pow(0.6, i));
                 drawMoveArrow(canvas, suggestedMoves.get(i),
-                        Color.argb(alpha, 1.0f, 0.0f, 0.0f), 30 - i * 4);
+                        Color.argb(alpha, 1.0f, 0.0f, 0.0f), Math.max(6, 30 - i * 4));
             }
         }
 

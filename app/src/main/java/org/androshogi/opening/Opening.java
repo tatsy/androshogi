@@ -1,0 +1,137 @@
+package org.androshogi.opening;
+
+import org.androshogi.game.GameRecord;
+import org.androshogi.shogi.Board;
+import org.androshogi.shogi.Move;
+import org.androshogi.shogi.Position;
+import org.androshogi.shogi.Shogi;
+
+/** Selected route only. Coordinates below are file/rank pairs relative to the owner. */
+public final class Opening {
+    private final String[] styles = {"", ""};
+    private final String[] castles = {"", ""};
+    private final int[] established = {-1, -1};
+    private final boolean[] exchanged = new boolean[2];
+    private String common = "";
+    private int commonPly;
+    private final boolean partial;
+
+    private Opening(boolean partial) { this.partial = partial; }
+
+    public static Opening classify(GameRecord record, int through) {
+        Opening result = new Opening(!Position.key(record.startSfen()).equals(Position.key(Shogi.STARTING_SFEN)));
+        Board board = new Board(record.startSfen());
+        try {
+            int limit = Math.min(Math.min(60, through), record.length());
+            for (int ply = 0; ply <= limit; ply++) {
+                if (ply > 0) {
+                    int move = record.move(ply - 1);
+                    result.observeMove(board, move, ply);
+                    board.push(move);
+                }
+                Position position = new Position(board);
+                for (int side = 0; side < 2; side++) {
+                    result.observeShape(position, side, ply);
+                }
+            }
+            return result;
+        } finally {
+            board.cleanup();
+        }
+    }
+
+    private void observeMove(Board board, int move, int ply) {
+        if (Move.isDrop(move)) return;
+        int side = board.turn();
+        int dest = Move.dest(move);
+        int target = board.piece(dest) & 15;
+        int file = dest / 9 + 1;
+        int rank = dest % 9 + 1;
+        if (side == 1) { file = 10 - file; rank = 10 - rank; }
+        int piece = Move.piece(move);
+        if (piece == 6 && target == 1 && file == 2 && rank == 4) {
+            exchanged[side] = true;
+            if (exchanged[1 - side] && common.isEmpty()) setCommon("相掛かり", ply);
+        }
+        if (piece == 6 && target == 1 && file == 3 && rank == 4 && exchanged[side]
+                && Math.abs(Move.source(move) - dest) == 9) setCommon("横歩取り", ply);
+        if (piece == 5 && target == 5 && !exchanged[0] && !exchanged[1]
+                && ply <= 24 && common.isEmpty()) setCommon("角換わり", ply);
+    }
+
+    private void setCommon(String label, int ply) { common = label; commonPly = ply; }
+
+    private static int at(Position pos, int side, int coordinate) {
+        int square = (coordinate / 10 - 1) * 9 + coordinate % 10 - 1;
+        return side == 0 ? pos.piece(square) : -pos.piece(80 - square);
+    }
+
+    private void observeShape(Position p, int side, int ply) {
+        String style = "";
+        if (ply <= 32) {
+            String[] types = {"中飛車", "四間飛車", "三間飛車", "向かい飛車"};
+            for (int f = 5; f <= 8; f++) {
+                if (at(p, side, f * 10 + 8) == 7) style = types[f - 5];
+            }
+        }
+        int king = p.king(side);
+        if (side == 1) king = 80 - king;
+        int k = (king / 9 + 1) * 10 + king % 9 + 1;
+        boolean yagura = at(p, side, 77) == 4 && at(p, side, 67) == 5;
+        boolean ganki = at(p, side, 67) == 4 && at(p, side, 78) == 5 && at(p, side, 66) == 1;
+        if (style.isEmpty() && !ranging(side)) {
+            if (yagura) style = "矢倉";
+            else if (ganki) style = "雁木";
+        }
+        if (!style.isEmpty() && !style.equals(styles[side])) {
+            styles[side] = style;
+            established[side] = ply;
+        }
+
+        String castle = "";
+        if ((k == 99 && at(p,side,98) == 2) || (k == 19 && at(p,side,18) == 2)) {
+            castle = "穴熊" + complete(at(p,side,k == 99 ? 88 : 28) == 4
+                    && at(p,side,k == 99 ? 79 : 39) == 5);
+        } else if (k == 28 && at(p,side,27) == 4) {
+            castle = "銀冠" + complete(at(p,side,38) == 5 && at(p,side,47) == 5);
+        } else if (k == 28 && at(p,side,38) == 4) {
+            castle = at(p,side,47) == 5 ? "高美濃" + complete(at(p,side,37) == 3)
+                    : "美濃" + complete(at(p,side,49) == 5 && at(p,side,58) == 5);
+        } else if (yagura) {
+            boolean full = at(p,side,78) == 5;
+            castle = (full ? "矢倉" : "片矢倉") + complete(full ? k == 88 : k == 78);
+        } else if (ganki) {
+            castle = "雁木" + complete(k == 79 || k == 69);
+        } else if (k == 78 && at(p,side,58) == 5 && at(p,side,79) == 4) {
+            castle = "舟囲い" + complete(at(p,side,69) == 5);
+        }
+        if (!castle.isEmpty()) castles[side] = castle;
+    }
+
+    private static String complete(boolean done) { return done ? "" : "（組みかけ）"; }
+
+    private boolean ranging(int side) { return styles[side].endsWith("飛車"); }
+
+    public String label() {
+        String name;
+        if (!common.isEmpty() && !ranging(0) && !ranging(1)) name = common;
+        else if (styles[0].isEmpty() && styles[1].isEmpty()) return "";
+        else if (styles[0].equals(styles[1])) name = "相" + styles[0];
+        else if (styles[0].isEmpty()) name = "後手" + styles[1];
+        else if (styles[1].isEmpty()) name = "先手" + styles[0];
+        else name = "先手" + styles[0] + "／後手" + styles[1];
+        return name + (partial ? "（途中局面からの推定）" : "");
+    }
+
+    public String details() {
+        StringBuilder text = new StringBuilder(label().isEmpty() ? "戦型を判定できません" : label());
+        if (!common.isEmpty() && !ranging(0) && !ranging(1)) text.append("　").append(commonPly).append("手目");
+        for (int side = 0; side < 2; side++) {
+            if (styles[side].isEmpty() && castles[side].isEmpty()) continue;
+            text.append(side == 0 ? "\n先手　" : "\n後手　");
+            if (established[side] >= 0) text.append(styles[side]).append("（").append(established[side]).append("手目） ");
+            if (!castles[side].isEmpty()) text.append("囲い　").append(castles[side]);
+        }
+        return text.toString();
+    }
+}

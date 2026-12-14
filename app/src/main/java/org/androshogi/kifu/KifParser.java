@@ -90,7 +90,11 @@ public class KifParser {
         return names[Shogi.WHITE];
     }
 
-    /** Value of the standard KIF 棋戦 header, or an empty string when absent. */
+    /** Value of the standard KIF 戦型 header, or an empty string when absent. */
+    public String opening() {
+        return varInfo == null ? "" : varInfo.getOrDefault("戦型", "");
+    }
+
     public String eventName() {
         return varInfo == null ? "" : varInfo.getOrDefault("棋戦", "");
     }

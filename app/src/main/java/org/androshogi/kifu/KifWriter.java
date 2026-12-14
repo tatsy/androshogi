@@ -96,7 +96,7 @@ public final class KifWriter {
             if (board != null) board.cleanup();
         }
         return format(record.startSfen(), record.eventName(), record.blackName(), record.whiteName(),
-                createdAt, plies, startComment);
+                createdAt, plies, startComment, record.opening());
     }
 
     /**
@@ -116,6 +116,11 @@ public final class KifWriter {
 
     static String format(String startSfen, String eventName, String blackName, String whiteName,
                          long createdAt, List<Ply> plies, String startComment) {
+        return format(startSfen, eventName, blackName, whiteName, createdAt, plies, startComment, "");
+    }
+
+    private static String format(String startSfen, String eventName, String blackName, String whiteName,
+                                 long createdAt, List<Ply> plies, String startComment, String opening) {
         StringBuilder sb = new StringBuilder();
         sb.append("# ---- AndroShogi 棋譜ファイル ----\n");
         if (createdAt > 0) {
@@ -125,6 +130,7 @@ public final class KifWriter {
         if (eventName != null && !eventName.isEmpty()) {
             sb.append("棋戦：").append(eventName).append('\n');
         }
+        if (!opening.isEmpty()) sb.append("戦型：").append(opening).append('\n');
         String handicap = handicapName(startSfen);
         if (handicap != null) {
             sb.append("手合割：").append(handicap).append('\n');
