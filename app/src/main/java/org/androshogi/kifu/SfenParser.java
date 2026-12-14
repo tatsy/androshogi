@@ -135,7 +135,7 @@ public final class SfenParser {
             for (int file = 0; file < 9; file++) {
                 int piece = board[rank][file];
                 if (piece == 0 || (piece > 0 ? 0 : 1) != sideToMove) continue;
-                require(!attacks(board, rank, file, enemyKing[0], enemyKing[1]),
+                require(!org.androshogi.shogi.Position.attacks(board, rank, file, enemyKing[0], enemyKing[1]),
                         "手番側が相手玉を取れる局面は取り込めません（手番を確認してください）");
             }
         }
@@ -152,39 +152,6 @@ public final class SfenParser {
         }
         return placement + " " + turn + " "
                 + (canonicalHand.length() == 0 ? "-" : canonicalHand) + " 1";
-    }
-
-    /** Geometric attacks only, used to reject an already capturable king, not to generate moves. */
-    private static boolean attacks(int[][] board, int rank, int file, int toRank, int toFile) {
-        int piece = board[rank][file];
-        int type = Math.abs(piece);
-        int dr = toRank - rank;
-        int df = toFile - file;
-        int forward = piece > 0 ? -1 : 1;
-        int relativeRank = dr * forward;
-        if (type >= 9 && type <= 12) type = 5; // と・成香・成桂・成銀 use gold attacks.
-        switch (type) {
-            case 1: return relativeRank == 1 && df == 0;
-            case 2: if (relativeRank <= 0 || df != 0) return false; break;
-            case 3: return relativeRank == 2 && Math.abs(df) == 1;
-            case 4: return (relativeRank == 1 && Math.abs(df) <= 1)
-                    || (relativeRank == -1 && Math.abs(df) == 1);
-            case 5: return (relativeRank == 1 && Math.abs(df) <= 1)
-                    || (dr == 0 && Math.abs(df) == 1) || (relativeRank == -1 && df == 0);
-            case 8: return Math.max(Math.abs(dr), Math.abs(df)) == 1;
-            case 14: if (Math.abs(dr) + Math.abs(df) == 1) return true; // 馬
-            case 6: if (Math.abs(dr) != Math.abs(df)) return false; break;
-            case 15: if (Math.abs(dr) == 1 && Math.abs(df) == 1) return true; // 竜
-            case 7: if (dr != 0 && df != 0) return false; break;
-            default: return false;
-        }
-        int stepRank = Integer.signum(dr);
-        int stepFile = Integer.signum(df);
-        for (int r = rank + stepRank, f = file + stepFile; r != toRank || f != toFile;
-                r += stepRank, f += stepFile) {
-            if (board[r][f] != 0) return false;
-        }
-        return true;
     }
 
     private static String clean(String text) {

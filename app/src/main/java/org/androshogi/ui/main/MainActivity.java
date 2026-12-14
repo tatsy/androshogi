@@ -11,7 +11,6 @@ import org.androshogi.engine.AnalysisController;
 import org.androshogi.engine.EngineSession;
 import org.androshogi.engine.EngineKind;
 import org.androshogi.engine.EvaluationFileStore;
-import org.androshogi.engine.EngineUpdateListener;
 
 import org.androshogi.kifu.KifParser;
 import org.androshogi.kifu.KifTextCodec;
@@ -41,16 +40,12 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.util.Log;
-import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
-import android.widget.RadioGroup;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -71,19 +66,12 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
@@ -128,7 +116,8 @@ public class MainActivity extends AppCompatActivity {
     private GameSession.LeafDeletion leafUndo;
     private GameStore gameStore;
     /** Serializes disk access so saves cannot overtake one another. */
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private ExecutorService io;
+    private MainViewModel model;
     /** Invalidates a slow load when the user has already chosen or created another game. */
     private long gameLoadGeneration;
     /** Prevents the temporary empty startup board from being saved before loadLast() finishes. */
@@ -222,9 +211,11 @@ public class MainActivity extends AppCompatActivity {
         currentMoveView = findViewById(R.id.current_move_view);
 
         // Show an empty board immediately; the previous session is loaded off the UI thread.
-        gameStore = new GameStore(this);
-        game = new GameSession(newEmptyRecord(), GameStore::newId, System::currentTimeMillis);
-        initialGameLoadPending = true;
+        model = new androidx.lifecycle.ViewModelProvider(this).get(MainViewModel.class);
+        gameStore = model.store;
+        io = model.io;
+        initialGameLoadPending = model.restoring;
+        game = model.session(newEmptyRecord());
 
         // Clipboard
         clipboard = (ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
@@ -336,7 +327,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Restore the previous game first, then handle a KIF that launched the app.
         // On recreation the intent has already been handled.
-        loadInitialGame(savedInstanceState == null ? getIntent() : null);
+        if (initialGameLoadPending) loadInitialGame(savedInstanceState == null ? getIntent() : null);
     }
 
     @Override
@@ -510,17 +501,26 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        SavedGame snapshot = game.snapshot(System.currentTimeMillis());
-        io.execute(() -> {
-            gameStore.save(snapshot);
-            if (onComplete != null) {
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        onComplete.run();
-                    }
-                });
+        GameRecord current = game.record();
+        long version = current.editVersion();
+        long node = current.currentNodeId();
+        long generation = gameLoadGeneration;
+        model.save(success -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || current != game.record()) return;
+            if (!success) {
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("棋譜を保存できませんでした")
+                        .setMessage("空き容量などを確認してください。現在の棋譜は画面に残っています。")
+                        .setPositiveButton("再試行", (d, w) -> {
+                            if (game.record() == current) saveGame(onComplete);
+                        })
+                        .setNegativeButton(android.R.string.cancel, null).show();
+                return;
             }
-        });
+            if (onComplete != null && generation == gameLoadGeneration
+                    && version == current.editVersion() && node == current.currentNodeId()
+                    && requireIdleNavigation()) onComplete.run();
+        }));
     }
 
     /** Loads the previous session without blocking first-frame rendering. */
@@ -532,7 +532,7 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || requestGeneration != gameLoadGeneration) {
                     return;
                 }
-                initialGameLoadPending = false;
+                initialGameLoadPending = model.restoring = false;
                 if (saved != null) {
                     applySavedGame(saved);
                 }
@@ -553,7 +553,7 @@ public class MainActivity extends AppCompatActivity {
     /** Makes outstanding asynchronous loads stale and lets the current game be saved. */
     private void invalidatePendingGameLoad() {
         gameLoadGeneration++;
-        initialGameLoadPending = false;
+        initialGameLoadPending = model.restoring = false;
     }
 
     @Override
@@ -566,9 +566,10 @@ public class MainActivity extends AppCompatActivity {
             analysisRun = null;
         }
         engine.shutdown();
+        engine = null;
         moveSoundPlayer.release();
-        // Do not cancel the onStop() save that may already be queued.
-        io.shutdown();
+
+        boardView.release();
         super.onDestroy();
     }
 
@@ -780,9 +781,10 @@ public class MainActivity extends AppCompatActivity {
             // A manual search for a position we are about to throw away.
             engine.stopSearch();
         }
-        saveGame();
-        startFreshGame();
-        Toast.makeText(this, R.string.new_game_done, Toast.LENGTH_SHORT).show();
+        saveGame(() -> {
+            startFreshGame();
+            Toast.makeText(this, R.string.new_game_done, Toast.LENGTH_SHORT).show();
+        });
     }
 
     /** Puts an empty game on the board; the previous one is left as it was saved. */
@@ -803,7 +805,7 @@ public class MainActivity extends AppCompatActivity {
      */
     private void openSavedGame(String id) {
         final long requestGeneration = ++gameLoadGeneration;
-        initialGameLoadPending = false;
+        initialGameLoadPending = model.restoring = false;
         final String previousId = game.id();
         final boolean deletePreviousScratch = game.isScratchGame() && !id.equals(previousId);
 
@@ -1092,7 +1094,7 @@ public class MainActivity extends AppCompatActivity {
             // テキストデータの場合
             ClipData.Item item = clipboard.getPrimaryClip().getItemAt(0);
             CharSequence text = item.getText();
-            if (text != null) parsePastedData(text.toString());
+            if (text != null) saveGame(() -> parsePastedData(text.toString()));
         }
     }
 
@@ -1199,24 +1201,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         io.execute(() -> {
-            int message;
-            try {
-                // Encode before opening the document; unsupported characters must not be replaced.
-                byte[] data = KifTextCodec.encode(text, charset);
-                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    if (out == null) {
-                        throw new IOException("Cannot open document for writing");
-                    }
-                    out.write(data);
-                }
-                message = R.string.kifu_file_saved;
-            } catch (CharacterCodingException e) {
-                Log.w(TAG, "KIF contains characters unsupported by " + charset, e);
-                message = R.string.kifu_file_encoding_failed;
-            } catch (IOException | SecurityException e) {
-                Log.w(TAG, "Cannot write KIF document " + uri, e);
-                message = R.string.kifu_file_write_failed;
-            }
+            int message = KifDocuments.write(this, uri, text, charset);
             final int resultMessage = message;
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) {
@@ -1294,9 +1279,9 @@ public class MainActivity extends AppCompatActivity {
     /** Reads a selected or shared KIF document off the UI thread. */
     private void loadKifFromUri(Uri uri, int readErrorMessage) {
         final long requestGeneration = ++gameLoadGeneration;
-        initialGameLoadPending = false;
+        initialGameLoadPending = model.restoring = false;
         io.execute(() -> {
-            String text = readSharedText(uri);
+            String text = KifDocuments.read(this, uri);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || requestGeneration != gameLoadGeneration) {
                     return;
@@ -1315,34 +1300,12 @@ public class MainActivity extends AppCompatActivity {
         if (text.startsWith("\uFEFF")) {
             text = text.substring(1);
         }
-        parseShogiData(text);
+        String content = text;
+        saveGame(() -> parseShogiData(content));
     }
 
-    /**
-     * Reads a selected or shared file as text on the I/O executor. KIF files are traditionally
-     * Shift_JIS while .kifu files are UTF-8, so UTF-8 is tried first and Shift_JIS
-     * is the fallback.
-     */
-    @Nullable
-    private String readSharedText(Uri uri) {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) {
-                return null;
-            }
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int n;
-            while ((n = in.read(buffer)) > 0) {
-                bytes.write(buffer, 0, n);
-            }
-            return KifTextCodec.decode(bytes.toByteArray());
-        } catch (IOException | SecurityException e) {
-            Log.w(TAG, "Cannot read KIF document " + uri, e);
-            return null;
-        }
-    }
-
-    public void parseShogiData(String data) {
+    /** Install KIF after the previous game has been saved. */
+    void parseShogiData(String data) {
         if (analysisRun != null || engine.isSearching()) {
             Toast.makeText(this, R.string.engine_busy, Toast.LENGTH_SHORT).show();
             return;
@@ -1369,7 +1332,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openImportedRecord(GameRecord record, int message) {
-        saveGame();
         invalidatePendingGameLoad();
         clearPinnedReading();
         game.startNew(record, false);
@@ -1434,30 +1396,7 @@ public class MainActivity extends AppCompatActivity {
         clearLeafUndo();
         final GameRecord searchedRecord = game.record();
         final EngineSession session = engine;
-        AnalysisController.Searcher searcher = new AnalysisController.Searcher() {
-            @Override
-            public boolean start(String sfen, int timeMs, EngineSession.SearchCallback callback) {
-                // Returning from Settings may have queued the manual value. Pin each
-                // position to this run's choice before EngineSession sends its options.
-                session.setOption("MultiPV", String.valueOf(multiPv));
-                return session.startSearch(sfen, timeMs, callback);
-            }
-
-            @Override
-            public boolean isSearching() {
-                return session.isSearching();
-            }
-
-            @Override
-            public boolean isAvailable() {
-                return session.getState() != EngineSession.State.CLOSED;
-            }
-
-            @Override
-            public void stop() {
-                session.stopSearch();
-            }
-        };
+        AnalysisController.Searcher searcher = SearchAdapter.create(session, multiPv);
         AnalysisController.Position position = new AnalysisController.Position() {
             @Override
             public String sfen() {
@@ -1512,63 +1451,8 @@ public class MainActivity extends AppCompatActivity {
         analysisRun.start();
     }
 
-    public void showParameterDialog(Context context, ParameterCallback callback) {
-        LayoutInflater inflater = LayoutInflater.from(context);
-        View dialogView = inflater.inflate(R.layout.dialog_engine_parameters, null);
-
-        Spinner timeSpinner = dialogView.findViewById(R.id.consider_time_spinner);
-        Spinner multiPvSpinner = dialogView.findViewById(R.id.consider_multipv_spinner);
-        RadioGroup startPositionGroup = dialogView.findViewById(R.id.radio_group_start_position);
-
-        // ResourceのarrayからSpinnerのアイテム名をコピー
-        String[] displayArray = context.getResources().getStringArray(R.array.consider_time_choices);
-        String[] valueArray = context.getResources().getStringArray(R.array.consider_time_values);
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(context, android.R.layout.simple_spinner_item, displayArray);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        timeSpinner.setAdapter(adapter);
-        int lastTime = AppSettings.analysisTimeMs(context);
-        for (int i = 0; i < valueArray.length; i++) {
-            if (Integer.parseInt(valueArray[i]) == lastTime) {
-                timeSpinner.setSelection(i);
-                break;
-            }
-        }
-
-        String[] multiPvValues = context.getResources().getStringArray(R.array.multipv_values);
-        int lastMultiPv = AppSettings.analysisMultiPv(context);
-        for (int i = 0; i < multiPvValues.length; i++) {
-            if (Integer.parseInt(multiPvValues[i]) == lastMultiPv) {
-                multiPvSpinner.setSelection(i);
-                break;
-            }
-        }
-
-        // ダイアログの表示
-        MaterialAlertDialogBuilder builder =
-                new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog);
-        builder.setTitle("棋譜検討");
-        builder.setView(dialogView);
-        builder.setPositiveButton("OK", (dialog, which) -> {
-            // Get the selected item's position
-            int selectedPosition = timeSpinner.getSelectedItemPosition();
-
-            // Map to corresponding value
-            int timeValue = Integer.parseInt(valueArray[selectedPosition]);
-            AppSettings.setAnalysisTimeMs(context, timeValue);
-            int multiPv = Integer.parseInt(multiPvValues[multiPvSpinner.getSelectedItemPosition()]);
-            AppSettings.setAnalysisMultiPv(context, multiPv);
-
-            // Get the selected start position
-            int selectedId = startPositionGroup.getCheckedRadioButtonId();
-            ConsiderStart start = selectedId == R.id.radio_beginning ? ConsiderStart.BEGINNING : ConsiderStart.CURRENT;
-
-            // Pass the parameters back using the callback
-            callback.onParameterSet(timeValue, multiPv, start);
-        });
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
-
-        builder.show();
+    void showParameterDialog(Context context, ParameterCallback callback) {
+        AnalysisDialog.show(context, callback);
     }
 
     @Override

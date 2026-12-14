@@ -457,35 +457,19 @@ public class BoardView extends View implements EngineUpdateListener {
         Shogi.Square toSq = Shogi.Square.values()[move.dest()];
         float endX = boardRect.left + ((BOARD_SIZE - toSq.column() - 1) + 0.5f) * cellSize;
         float endY = boardRect.top + (toSq.row() + 0.5f) * cellSize;
-        float arrowLength = (float)Math.hypot(endX - startX, endY - startY);
-        if (arrowLength <= 0.0f) {
-            // Would divide by zero below; nothing sensible to draw anyway.
-            return;
-        }
-        float ux = (endX - startX) / arrowLength;
-        float uy = (endY - startY) / arrowLength;
+        BoardRenderer.arrow(canvas, strokePaint, fillPaint, color, cellSize, startX, startY, endX, endY);
+    }
 
-        // Stop the shaft short of the head so the two do not overlap.
-        canvas.drawLine(startX, startY,
-                startX + ux * (arrowLength - cellSize * 0.2f),
-                startY + uy * (arrowLength - cellSize * 0.2f), strokePaint);
+    public void release() {
+        positionListener = null;
+        movePlayedListener = null;
+        board.cleanup();
+    }
 
-        fillPaint.setColor(color);
-        Path triangle = new Path();
-        for (int j = 0; j < 3; j++) {
-            double theta = 2.0 * Math.PI * j / 3.0;
-            double cosTheta = Math.cos(theta) * cellSize * 0.4;
-            double sinTheta = Math.sin(theta) * cellSize * 0.4;
-            double px = ux * cosTheta - uy * sinTheta + endX;
-            double py = ux * sinTheta + uy * cosTheta + endY;
-            if (j == 0) {
-                triangle.moveTo((float) px, (float) py);
-            } else {
-                triangle.lineTo((float) px, (float) py);
-            }
-        }
-        triangle.close();
-        canvas.drawPath(triangle, fillPaint);
+    public void showCandidates(List<Integer> moves) {
+        suggestedMoves.clear();
+        for (int move : moves) suggestedMoves.add(new Move(move));
+        invalidate();
     }
 
     private void drawPiece(BitmapDrawable bitmap, Canvas canvas, int left, int top, int right, int bottom, int shadowOffset) {
@@ -727,12 +711,8 @@ public class BoardView extends View implements EngineUpdateListener {
 
                 // Check touch for board pieces
                 if (boardRect.contains((int)x, (int)y)) {
-                    int column = (int)((x - boardRect.left) / cellSize);
-                    int row = (int)((y - boardRect.top) / cellSize);
-                    if (upsideDown) {
-                        column = BOARD_SIZE - column - 1;
-                        row = BOARD_SIZE - row - 1;
-                    }
+                    int column = BoardRenderer.coordinate(x - boardRect.left, cellSize, upsideDown);
+                    int row = BoardRenderer.coordinate(y - boardRect.top, cellSize, upsideDown);
                     handleTouch(row, column);
                 }
 

@@ -144,6 +144,11 @@ public final class GameStore {
      * Reads every file, so call it off the main thread.
      */
     public List<GameSummary> list() {
+        return list(() -> {});
+    }
+
+    public List<GameSummary> list(Runnable unreadable) {
+        boolean skipped = false;
         List<GameSummary> games = new ArrayList<>();
         File[] files = dir.listFiles((d, name) -> name.endsWith(".json"));
         if (files == null) {
@@ -153,9 +158,11 @@ public final class GameStore {
             try {
                 games.add(GameJson.readSummary(readText(file)));
             } catch (IOException | JSONException e) {
+                skipped = true;
                 Log.w(TAG, "Skipping unreadable game file " + file.getName(), e);
             }
         }
+        if (skipped) unreadable.run();
         Collections.sort(games, (a, b) -> Long.compare(b.updatedAt, a.updatedAt));
         return games;
     }

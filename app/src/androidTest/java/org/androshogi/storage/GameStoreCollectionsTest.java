@@ -52,6 +52,21 @@ public class GameStoreCollectionsTest {
         return new SavedGame(gameId, 100, 200, record, new GameAnalysis(record));
     }
 
+    @Test public void failedSaveKeepsPreviousGameAndRetryKeepsBranches() throws Exception {
+        assertTrue(store.save(game(otherId)));
+        File target = new File(context.getFilesDir(), "games/" + id + ".json");
+        assertTrue(target.mkdir()); // deterministic I/O failure, even on writable storage
+        SavedGame pending = game(id);
+        try {
+            assertFalse(store.save(pending));
+            assertEquals(otherId, store.loadLast().id);
+        } finally {
+            assertTrue(target.delete());
+        }
+        assertTrue(store.save(pending));
+        assertEquals(2, store.loadLast().record.node(GameRecord.ROOT_ID).childIds().size());
+    }
+
     private JSONObject document() throws Exception {
         return new JSONObject(new String(Files.readAllBytes(
                 new File(context.getFilesDir(), "games/" + id + ".json").toPath()), StandardCharsets.UTF_8));

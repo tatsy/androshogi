@@ -51,7 +51,10 @@ public final class GameListViewModel extends AndroidViewModel {
     public GameListViewModel(@NonNull Application application) {
         super(application);
         store = new GameStore(application);
-        io.execute(() -> state.postValue(new State(store.list(), false,
+        io.execute(() -> state.postValue(new State(store.list(() ->
+                new android.os.Handler(application.getMainLooper()).post(() ->
+                        android.widget.Toast.makeText(application, "読み込めない棋譜があります。ファイルは保持しています。",
+                                android.widget.Toast.LENGTH_LONG).show())), false,
                 Collections.emptySet(), 0, null, 0, 0)));
     }
 
