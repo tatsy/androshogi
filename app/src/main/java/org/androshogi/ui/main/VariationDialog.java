@@ -1,7 +1,6 @@
 package org.androshogi.ui.main;
 
 import android.content.Context;
-import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -54,7 +53,7 @@ final class VariationDialog {
         panel.addView(board);
         LinearLayout bar = new LinearLayout(context);
         panel.addView(bar);
-        add(bar, "初手", () -> load(java.util.Collections.emptyList()));
+        add(bar, "リセット", () -> load(java.util.Collections.emptyList()));
         add(bar, "戻る", () -> { pause(); board.backwardBoard(); });
         add(bar, "進む", () -> { pause(); board.forwardBoard(); });
         play = add(bar, "再生", () -> {

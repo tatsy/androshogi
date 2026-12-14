@@ -83,6 +83,41 @@ public class GameStoreCollectionsTest {
         assertEquals(2, store.load(id).record.node(0).childIds().size());
     }
 
+    @Test public void zipRoundTripAndDuplicateHandlingInIsolatedDirectory() throws Exception {
+        File root = Files.createTempDirectory(context.getCacheDir().toPath(), "backup-test").toFile();
+        Context isolated = new android.content.ContextWrapper(context) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public File getFilesDir() { return root; }
+        };
+        GameStore isolatedStore = new GameStore(isolated);
+        try {
+            GameRecord r = new GameRecord(org.androshogi.shogi.Shogi.STARTING_SFEN, "B", "W");
+            r.setLabels("test", "矢倉");
+            for (String move : new String[]{"7g7f", "2g2f"}) {
+                r.seekStart();
+                r.playVariation(org.androshogi.shogi.Position.line(r.startSfen(),
+                        java.util.Collections.singletonList(move)).get(0));
+            }
+            r.setComment(r.currentNodeId(), "分岐");
+            assertTrue(isolatedStore.importNew(new SavedGame(id, 1, 2, r, new GameAnalysis(r), true)));
+            GameBackup backup = new GameBackup(isolated);
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            assertEquals(1, backup.write(bytes));
+            assertTrue(isolatedStore.delete(id));
+            assertTrue(backup.restore(new java.io.ByteArrayInputStream(bytes.toByteArray())).contains("1件を復元"));
+            SavedGame restored = isolatedStore.load(id);
+            assertTrue(restored.saved);
+            assertEquals("矢倉", restored.record.opening());
+            assertEquals(3, restored.record.nodes().size());
+            assertEquals("分岐", restored.record.node(restored.record.currentNodeId()).comment());
+            assertTrue(backup.restore(new java.io.ByteArrayInputStream(bytes.toByteArray())).contains("重複 1件"));
+        } finally {
+            isolatedStore.delete(id);
+            new File(root, "games").delete();
+            root.delete();
+        }
+    }
+
     private JSONObject document() throws Exception {
         return new JSONObject(new String(Files.readAllBytes(
                 new File(context.getFilesDir(), "games/" + id + ".json").toPath()), StandardCharsets.UTF_8));

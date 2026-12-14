@@ -49,7 +49,7 @@ public final class Opening {
         int rank = dest % 9 + 1;
         if (side == 1) { file = 10 - file; rank = 10 - rank; }
         int piece = Move.piece(move);
-        if (piece == 6 && target == 1 && file == 2 && rank == 4) {
+        if (piece == 6 && target == 1 && file == 2 && rank == 4 && ply <= 28) {
             exchanged[side] = true;
             if (exchanged[1 - side] && common.isEmpty()) setCommon("相掛かり", ply);
         }

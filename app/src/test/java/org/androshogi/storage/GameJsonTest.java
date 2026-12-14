@@ -30,6 +30,15 @@ public class GameJsonTest {
         assertEquals("名人戦", GameJson.readSummary(data).event);
     }
 
+    @Test public void mistakeUsesMoverPerspectiveAndRequiresTwoResults() {
+        PositionAnalysis before = PositionAnalysis.from(START.replace(" b ", " w "),
+                Collections.singletonList(EngineInfo.parse("info depth 10 score cp 0 pv 3c3d")), null);
+        PositionAnalysis after = PositionAnalysis.from(START,
+                Collections.singletonList(EngineInfo.parse("info depth 10 score mate 5 pv 7g7f")), null);
+        assertEquals(2, GameAnalysis.severity(before, after));
+        assertEquals(0, GameAnalysis.severity(null, after));
+    }
+
     @Test public void benchmarkSummaryParsing() throws Exception {
         String data = GameJson.write(sampleGame());
         long start = System.nanoTime();

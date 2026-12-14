@@ -99,13 +99,13 @@ final class BookDialog {
                         + " heap=" + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
                 activity.runOnUiThread(() -> {
                     if (alive() && token == request && model.game.record() == source
-                            && source.currentNodeId() == copy.currentNodeId()) display(copy, result, personal);
+                            && source.currentNodeId() == copy.currentNodeId()) display(source, copy, result, personal);
                 });
             } catch (Exception e) { toast("定跡を読み込めませんでした"); }
         });
     }
 
-    private void display(GameRecord copy, Book.Result result, boolean personal) {
+    private void display(GameRecord source, GameRecord copy, Book.Result result, boolean personal) {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(activity);
@@ -130,7 +130,7 @@ final class BookDialog {
             int selected = i;
             choice.setOnClickListener(v -> {
                 dialog.dismiss();
-                if (model.game.record().currentNodeId() != copy.currentNodeId()
+                if (model.game.record() != source || source.currentNodeId() != copy.currentNodeId()
                         || !copy.startSfen().equals(model.game.record().startSfen())) return;
                 List<List<String>> lines = new ArrayList<>(result.lines);
                 Collections.swap(lines, selected, 0);
