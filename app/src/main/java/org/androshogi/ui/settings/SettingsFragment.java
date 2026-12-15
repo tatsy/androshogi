@@ -2,11 +2,15 @@ package org.androshogi.ui.settings;
 
 import org.androshogi.engine.EvaluationFileStore;
 import org.androshogi.engine.EngineKind;
+import org.androshogi.opening.Book;
 import org.androshogi.settings.AppSettings;
 
 import org.androshogi.R;
 
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
@@ -35,6 +39,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private final ExecutorService evaluationImport = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Preference evaluationPreference;
+    private Preference bookPreference;
     private ListPreference enginePreference;
     private ListPreference fvScalePreference;
     private EngineKind pendingEvaluationKind = EngineKind.DEFAULT;
@@ -59,6 +64,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     Toast.makeText(requireContext(), R.string.kifu_folder_failed,
                             Toast.LENGTH_LONG).show();
                 }
+            });
+
+    private final ActivityResultLauncher<String[]> bookPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) importBook(uri);
             });
 
     @Override
@@ -98,6 +108,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             evaluationPreference.setOnPreferenceClickListener(p -> {
                 pendingEvaluationKind = AppSettings.engineKind(requireContext());
                 evaluationPicker.launch(new String[] {"*/*"});
+                return true;
+            });
+        }
+
+        bookPreference = findPreference(AppSettings.KEY_BOOK_FILE);
+        if (bookPreference != null) {
+            updateBookSummary();
+            bookPreference.setOnPreferenceClickListener(p -> {
+                bookPicker.launch(new String[] {"*/*"});
                 return true;
             });
         }
@@ -154,6 +173,75 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+    }
+
+    private void updateBookSummary() {
+        Context app = requireContext().getApplicationContext();
+        Book.IO.execute(() -> {
+            String summary;
+            try (Book book = new Book(app)) {
+                if (!book.hasEntries()) {
+                    summary = app.getString(R.string.pref_book_missing);
+                } else {
+                    String name = book.sourceName();
+                    summary = name.isEmpty() ? app.getString(R.string.pref_book_ready)
+                            : app.getString(R.string.pref_book_named, name);
+                }
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to read opening book status", e);
+                summary = app.getString(R.string.pref_book_unavailable);
+            }
+            String status = summary;
+            mainHandler.post(() -> {
+                if (!isAdded()) return;
+                bookPreference.setSummary(status);
+                bookPreference.setEnabled(true);
+            });
+        });
+    }
+
+    private static String bookName(ContentResolver resolver, Uri uri) {
+        try (Cursor c = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0);
+        } catch (RuntimeException e) {
+            // The provider may allow reading the file without exposing its name.
+            Log.w(TAG, "No opening book display name", e);
+        }
+        return "";
+    }
+
+    private void importBook(Uri uri) {
+        bookPreference.setEnabled(false);
+        bookPreference.setSummary(R.string.pref_book_importing);
+        Context app = requireContext().getApplicationContext();
+        Book.IO.execute(() -> {
+            long start = android.os.SystemClock.elapsedRealtime();
+            int count = 0;
+            try (Book book = new Book(app)) {
+                ContentResolver resolver = app.getContentResolver();
+                String name = bookName(resolver, uri);
+                count = book.replace(resolver.openInputStream(uri), name);
+                Log.i("Book", "import ms=" + (android.os.SystemClock.elapsedRealtime() - start));
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Failed to import opening book", e);
+            }
+            int imported = count;
+            mainHandler.post(() -> {
+                if (isAdded()) updateBookSummary();
+                if (imported > 0) {
+                    Toast.makeText(app, app.getString(R.string.pref_book_imported, imported),
+                            Toast.LENGTH_LONG).show();
+                } else if (isResumed()) {
+                    new MaterialAlertDialogBuilder(requireContext(), R.style.ThemeOverlay_Androshogi_AlertDialog)
+                            .setTitle(R.string.pref_book_failed_title)
+                            .setMessage(R.string.pref_book_failed_message)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                } else {
+                    Toast.makeText(app, R.string.pref_book_failed_title, Toast.LENGTH_LONG).show();
+                }
+            });
+        });
     }
 
     private void updateKifFolderSummary() {

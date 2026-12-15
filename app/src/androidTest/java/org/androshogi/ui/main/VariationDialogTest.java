@@ -7,6 +7,9 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.test.core.app.ActivityScenario;
 
 import org.androshogi.R;
@@ -31,8 +34,13 @@ public class VariationDialogTest {
 
     @Test public void discardKeepsOriginalRouteAndCursor() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> activity.getDelegate().setLocalNightMode(AppCompatDelegate.MODE_NIGHT_YES));
             playFirstMove(scenario);
-            onView(withText("閉じる")).inRoot(isDialog()).perform(click());
+            onView(withText("閉じる")).inRoot(isDialog()).check((view, error) -> {
+                if (error != null) throw error;
+                assertEquals(view.getContext().getColor(R.color.accent_on_surface),
+                        ((TextView) view).getCurrentTextColor());
+            }).perform(click());
             scenario.onActivity(activity -> {
                 BoardView board = activity.findViewById(R.id.board_view);
                 GameRecord record = board.getRecord();

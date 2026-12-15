@@ -25,6 +25,7 @@ public final class AppSettings {
     public static final String KEY_HASH_MB = "engine_hash_mb";
     public static final String KEY_FV_SCALE = "engine_fv_scale";
     public static final String KEY_EVAL_FILE = "engine_eval_file";
+    public static final String KEY_BOOK_FILE = "book_file";
     public static final String KEY_KIF_SAVE_FOLDER = "kif_save_folder";
     private static final String KEY_EVAL_REVISION = "engine_eval_revision";
     public static final String KEY_SCORE_PERSPECTIVE = "score_perspective";

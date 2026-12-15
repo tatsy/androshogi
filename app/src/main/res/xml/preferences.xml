@@ -16,6 +16,12 @@
             app:key="engine_eval_file"
             app:title="@string/pref_eval_file_title"
             app:summary="@string/pref_eval_file_missing"/>
+        <Preference
+            app:key="book_file"
+            app:title="@string/pref_book_file_title"
+            app:summary="@string/pref_book_checking"
+            app:persistent="false"
+            app:enabled="false"/>
         <ListPreference
             app:key="engine_think_time"
             app:title="@string/pref_think_time_title"

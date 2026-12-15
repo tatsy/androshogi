@@ -4,6 +4,7 @@ import android.content.Context;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import org.androshogi.R;
 import org.androshogi.engine.EngineInfo;
 import org.androshogi.engine.EngineSession;
 import org.androshogi.game.GameRecord;
@@ -72,7 +73,8 @@ final class VariationDialog {
         reading = new EngineView(context);
         reading.setScoreFromBlack(AppSettings.scoreFromBlack(context));
         panel.addView(reading);
-        dialog = new MaterialAlertDialogBuilder(context).setTitle("継ぎ盤").setView(scroll)
+        dialog = new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog)
+                .setTitle("継ぎ盤").setView(scroll)
                 .setPositiveButton("分岐に追加", (d,w) -> {
                     GameRecord temp = board.getRecord();
                     commit.accept(new ArrayList<>(temp.moves().subList(0, temp.currentPly())));
@@ -126,7 +128,8 @@ final class VariationDialog {
             for (int j = 0; j < Math.min(5, moves.size()); j++) text.append(new Move(moves.get(j))).append(" ");
             titles[i] = text.toString();
         }
-        new MaterialAlertDialogBuilder(context).setTitle("開始局面の候補")
+        new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog)
+                .setTitle("開始局面の候補")
                 .setItems(titles, (d,i) -> load(lines.get(i))).show();
     }
 

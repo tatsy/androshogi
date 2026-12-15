@@ -17,10 +17,14 @@ import org.androshogi.storage.SavedGame;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /** Index user-supplied YaneuraOu text on the I/O executor. Never open an imported database as SQLite. */
 public final class Book implements AutoCloseable {
+    // Settings can close while an import is running. Serialize all book access across screens.
+    public static final Executor IO = Executors.newSingleThreadExecutor();
     private final SQLiteDatabase db;
     private static final Pattern USI = Pattern.compile("([1-9][a-i][1-9][a-i]\\+?|[PLNSGBR]\\*[1-9][a-i])");
     private static final Pattern SPACE = Pattern.compile("\\s+");
@@ -33,13 +37,31 @@ public final class Book implements AutoCloseable {
         db = database;
         db.execSQL("CREATE TABLE IF NOT EXISTS book (pos TEXT, move TEXT, reply TEXT, score INTEGER,"
                 + " depth INTEGER, frequency INTEGER, PRIMARY KEY(pos,move)) WITHOUT ROWID");
+        db.execSQL("CREATE TABLE IF NOT EXISTS book_source (name TEXT NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS personal (pos TEXT, move TEXT, note TEXT,"
                 + " PRIMARY KEY(pos,move)) WITHOUT ROWID");
     }
 
     public void close() { db.close(); }
 
+    /** An empty database may already exist for personal moves. Older imports have no source name. */
+    public boolean hasEntries() {
+        try (Cursor c = db.rawQuery("SELECT 1 FROM book LIMIT 1", null)) {
+            return c.moveToFirst();
+        }
+    }
+
+    public String sourceName() {
+        try (Cursor c = db.rawQuery("SELECT name FROM book_source LIMIT 1", null)) {
+            return c.moveToFirst() ? c.getString(0) : "";
+        }
+    }
+
     public int replace(InputStream input) throws IOException {
+        return replace(input, "");
+    }
+
+    public int replace(InputStream input, String name) throws IOException {
         if (input == null) throw new IOException();
         db.beginTransaction();
         try (BufferedReader in = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
@@ -73,6 +95,8 @@ public final class Book implements AutoCloseable {
                 count++;
             }
             if (count == 0) throw new IOException("empty book");
+            db.delete("book_source", null, null);
+            db.execSQL("INSERT INTO book_source(name) VALUES(?)", new Object[]{name});
             db.setTransactionSuccessful();
             return count;
         } finally {
