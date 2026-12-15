@@ -31,7 +31,6 @@ public final class AnalysisController {
     private final Listener listener;
     private final int timeMs;
     private final int total;
-    private final int end;
     private final java.util.function.IntPredicate skip;
     private int analyzed;
     private int searchPly;
@@ -43,13 +42,12 @@ public final class AnalysisController {
 
     public AnalysisController(GameRecord record, int timeMs, Searcher searcher,
                               Position position, Listener listener) {
-        this(record, timeMs, searcher, position, listener, record.length(), ply -> false);
+        this(record, timeMs, searcher, position, listener, ply -> false);
     }
 
     public AnalysisController(GameRecord record, int timeMs, Searcher searcher,
-                              Position position, Listener listener, int end,
+                              Position position, Listener listener,
                               java.util.function.IntPredicate skip) {
-        this.end = Math.min(end, record.length());
         this.skip = skip;
         this.record = record;
         this.timeMs = timeMs;
@@ -57,7 +55,7 @@ public final class AnalysisController {
         this.position = position;
         this.listener = listener;
         int count = 0;
-        for (int ply = record.currentPly(); ply <= this.end; ply++) if (!skip.test(ply)) count++;
+        for (int ply = record.currentPly(); ply <= record.length(); ply++) if (!skip.test(ply)) count++;
         this.total = count;
     }
 
@@ -101,7 +99,7 @@ public final class AnalysisController {
         }
         while (skip.test(record.currentPly())) {
             int previous = record.currentPly();
-            if (previous >= end) { finish(Status.ERROR); return; }
+            if (record.isAtEnd()) { finish(Status.ERROR); return; }
             position.forward();
             if (record.currentPly() != previous + 1) { finish(Status.ERROR); return; }
             listener.onPositionAdvanced();
@@ -134,7 +132,7 @@ public final class AnalysisController {
         listener.onResult(searchPly, searchNodeId, result);
         analyzed++;
         listener.onProgress(analyzed, total);
-        if (record.currentPly() >= end || analyzed == total) {
+        if (analyzed == total) {
             finish(Status.COMPLETED);
             return;
         }

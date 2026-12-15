@@ -20,22 +20,32 @@ public class AnalysisControllerTest {
 
     private AnalysisController controller() {
         record.seekStart();
+        return controllerSkipping(ply -> false);
+    }
+
+    private AnalysisController controllerSkipping(java.util.function.IntPredicate skip) {
         return new AnalysisController(record, 100, engine, new AnalysisController.Position() {
             @Override public String sfen() { return "position-" + record.currentPly(); }
             @Override public void forward() { record.forward(); }
-        }, listener);
+        }, listener, skip);
     }
 
-    @Test public void onlyMissingPositionsThroughInclusiveEndAreSearched() {
-        record.seekStart();
-        AnalysisController run = new AnalysisController(record, 100, engine, new AnalysisController.Position() {
-            @Override public String sfen() { return "position-" + record.currentPly(); }
-            @Override public void forward() { record.forward(); }
-        }, listener, 1, ply -> ply == 0);
+    @Test public void skipsStoredResultsFromCurrentPositionThroughLastMove() {
+        record.seek(1);
+        AnalysisController run = controllerSkipping(ply -> ply == 1);
         run.start();
-        assertEquals("position-1", engine.sfen);
+        assertEquals("position-2", engine.sfen);
         engine.complete(true);
-        assertEquals(Collections.singletonList(1), listener.saved);
+        assertEquals(Collections.singletonList(2), listener.saved);
+        assertEquals(Arrays.asList("0/1", "1/1"), listener.progress);
+        assertEquals(AnalysisController.Status.COMPLETED, listener.status);
+    }
+
+    @Test public void allRemainingPositionsAlreadyAnalyzedFinishesWithoutSearch() {
+        record.seek(1);
+        controllerSkipping(ply -> true).start();
+        assertNull(engine.sfen);
+        assertEquals(1, record.currentPly());
         assertEquals(AnalysisController.Status.COMPLETED, listener.status);
     }
 

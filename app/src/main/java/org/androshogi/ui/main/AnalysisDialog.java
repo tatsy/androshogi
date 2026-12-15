@@ -15,7 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 final class AnalysisDialog {
     interface Callback {
-        void onParameterSet(int time, int multiPv, ConsiderStart start, int end, boolean skip);
+        void onParameterSet(int time, int multiPv, ConsiderStart start, boolean skip);
     }
 
     static void show(Context context, Callback callback) {
@@ -72,10 +72,8 @@ final class AnalysisDialog {
             ConsiderStart start = selectedId == R.id.radio_beginning ? ConsiderStart.BEGINNING : ConsiderStart.CURRENT;
 
             // Pass the parameters back using the callback
-            String end = ((android.widget.EditText) dialogView.findViewById(R.id.end_ply)).getText().toString();
             boolean skip = ((android.widget.CheckBox) dialogView.findViewById(R.id.skip_analyzed)).isChecked();
-            callback.onParameterSet(timeValue, multiPv, start,
-                    end.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(end), skip);
+            callback.onParameterSet(timeValue, multiPv, start, skip);
         });
         builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
 

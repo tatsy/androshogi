@@ -1487,11 +1487,7 @@ public class MainActivity extends AppCompatActivity {
         if (!requireReadyEngine()) {
             return;
         }
-        AnalysisDialog.show(this, (time, multiPv, start, end, skip) -> {
-            if (start == ConsiderStart.CURRENT && end < game.record().currentPly()) {
-                Toast.makeText(this, "終了手数が開始局面より前です", Toast.LENGTH_SHORT).show();
-                return;
-            }
+        AnalysisDialog.show(this, (time, multiPv, start, skip) -> {
             // 開始局面から検討なら局面を最初に戻す
             if (start == ConsiderStart.BEGINNING) {
                 boardView.setStartBoard();
@@ -1499,12 +1495,12 @@ public class MainActivity extends AppCompatActivity {
 
             Toast.makeText(this, R.string.analysis_started, Toast.LENGTH_SHORT).show();
             Log.d(TAG, "自動検討時間: " + time + "ms");
-            startAutoAnalysis(time, multiPv, end, skip);
+            startAutoAnalysis(time, multiPv, skip);
         });
     }
 
     /** Connects the view and engine to the UI-independent analysis state machine. */
-    private void startAutoAnalysis(int timePerMoveMs, int multiPv, int end, boolean skip) {
+    private void startAutoAnalysis(int timePerMoveMs, int multiPv, boolean skip) {
         clearLeafUndo();
         final GameRecord searchedRecord = game.record();
         final EngineSession session = engine;
@@ -1557,14 +1553,10 @@ public class MainActivity extends AppCompatActivity {
             }
         };
         analysisRun = new AnalysisController(searchedRecord, timePerMoveMs,
-                searcher, position, listener, end, ply -> skip && game.analysis().has(ply));
+                searcher, position, listener, ply -> skip && game.analysis().has(ply));
         boardView.setInputLocked(true);
         analysisPanel.setVisibility(View.VISIBLE);
         analysisRun.start();
-    }
-
-    void showParameterDialog(Context context, ParameterCallback callback) {
-        AnalysisDialog.show(context, (time, count, start, end, skip) -> callback.onParameterSet(time, count, start));
     }
 
     @Override
@@ -1582,8 +1574,4 @@ public class MainActivity extends AppCompatActivity {
 enum ConsiderStart {
     BEGINNING,
     CURRENT
-}
-
-interface ParameterCallback {
-    void onParameterSet(int timeValue, int multiPv, ConsiderStart start);
 }
