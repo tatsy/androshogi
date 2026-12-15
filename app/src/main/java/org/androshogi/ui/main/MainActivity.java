@@ -690,12 +690,11 @@ public class MainActivity extends AppCompatActivity {
     private void editGameInformation() {
         if (initialGameLoadPending) return;
         GameRecord record = game.record();
-        PlayerNamesDialog.show(this, record,
-                (event, black, white, title, opening) -> {
+        PlayerNamesDialog.show(this, record, (event, black, white, opening) -> {
             if (game.record() != record) return;
             clearLeafUndo();
             record.setGameInformation(event, black, white);
-            record.setLabels(title, opening);
+            record.setLabels(record.title(), opening);
             moveListAdapter.refreshLabels();
             refresh();
             saveGame();

@@ -222,7 +222,7 @@ public class GameListActivity extends AppCompatActivity {
         int pad = (int)(20 * getResources().getDisplayMetrics().density);
         form.setPadding(pad, 0, pad, 0);
         android.widget.EditText text = new android.widget.EditText(this);
-        text.setHint("名前・棋戦・タイトル・戦型・作成日（年-月-日）");
+        text.setHint("名前・棋戦・戦型・作成日（年-月-日）");
         text.setText(query);
         form.addView(text);
         android.widget.Spinner status = choices(form, filter, "すべて", "解析結果あり", "解析結果なし");

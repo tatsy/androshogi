@@ -6,6 +6,7 @@
     <string name="event_name">棋戦名</string>
     <string name="black_player_name">先手の名前</string>
     <string name="white_player_name">後手の名前</string>
+    <string name="opening">戦型</string>
     <string name="save_player_names">保存</string>
     <string name="prom_label">成り</string>
     <string name="not_prom_label">不成</string>
