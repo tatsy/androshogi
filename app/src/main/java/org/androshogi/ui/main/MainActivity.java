@@ -88,11 +88,7 @@ public class MainActivity extends AppCompatActivity {
     @Nullable
     private PositionAnalysis shownEvaluation;
     private EngineView engineView;
-    private View readingPanel;
     private View readingScroll;
-    private View pinReadingButton;
-    private View pinnedPanel;
-    private TextView pinnedReadingView;
     private View commentPanel;
     private TextView commentView;
     private RecyclerView moveListView;
@@ -285,12 +281,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         engineView = findViewById(R.id.engine_view);
-        readingPanel = findViewById(R.id.reading_panel);
         readingScroll = findViewById(R.id.reading_scroll);
-        pinReadingButton = findViewById(R.id.pin_reading_button);
-        pinnedPanel = findViewById(R.id.pinned_panel);
-        pinnedReadingView = findViewById(R.id.pinned_reading_view);
-        pinReadingButton.setOnClickListener(v -> pinReading());
         commentPanel = findViewById(R.id.comment_panel);
         commentView = findViewById(R.id.comment_view);
         findViewById(R.id.edit_comment_button).setOnClickListener(v -> editCurrentComment());
@@ -389,7 +380,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             boardView.onEngineUpdated(board, infos);
-            showEngineReading(board, infos);
+            engineView.onEngineUpdated(board, infos);
             showEvaluation(PositionAnalysis.from(board.getSFEN(), infos, null));
         });
 
@@ -553,7 +544,6 @@ public class MainActivity extends AppCompatActivity {
 
     /** Replaces the in-memory game; all disk access has already happened. */
     private void applySavedGame(SavedGame saved) {
-        clearPinnedReading();
         game.load(saved);
         showRecord();
     }
@@ -900,7 +890,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void startFreshGame(boolean forceNewId) {
         invalidatePendingGameLoad();
-        clearPinnedReading();
         game.startNew(newEmptyRecord(), forceNewId);
         showRecord();
     }
@@ -960,8 +949,7 @@ public class MainActivity extends AppCompatActivity {
         boolean showMoves = tabId == R.id.tab_record;
         boolean showGraph = tabId == R.id.tab_graph;
         commentPanel.setVisibility(showComment ? View.VISIBLE : View.GONE);
-        readingPanel.setVisibility(tabId == R.id.tab_reading ? View.VISIBLE : View.GONE);
-        pinnedPanel.setVisibility(tabId == R.id.tab_pinned ? View.VISIBLE : View.GONE);
+        readingScroll.setVisibility(tabId == R.id.tab_reading ? View.VISIBLE : View.GONE);
         moveListView.setVisibility(showMoves ? View.VISIBLE : View.GONE);
         graphView.setVisibility(showGraph ? View.VISIBLE : View.GONE);
         if (showMoves) {
@@ -1159,7 +1147,7 @@ public class MainActivity extends AppCompatActivity {
         Board board = new Board(sfen);
         try {
             boardView.onEngineUpdated(board, infos);
-            showEngineReading(board, infos);
+            engineView.onEngineUpdated(board, infos);
         } finally {
             board.cleanup();
         }
@@ -1168,25 +1156,6 @@ public class MainActivity extends AppCompatActivity {
             // Make clear that this is a finished search, not the engine thinking.
             engineView.setText(getString(R.string.analysis_stored_marker) + "\n" + engineView.getText());
         }
-    }
-
-    private void showEngineReading(Board board, List<EngineInfo> infos) {
-        engineView.onEngineUpdated(board, infos);
-        pinReadingButton.setEnabled(engineView.hasVariations());
-    }
-
-    /** Capture rendered text: later positions and engine updates must not reinterpret it. */
-    private void pinReading() {
-        if (!engineView.hasVariations()) return;
-        pinnedReadingView.setText(getString(R.string.pinned_reading_title,
-                game.record().currentPly()) + "\n\n" + engineView.getText().toString());
-        pinnedPanel.scrollTo(0, 0);
-        infoTabs.check(R.id.tab_pinned);
-    }
-
-    private void clearPinnedReading() {
-        pinnedReadingView.setText(R.string.pinned_reading_empty);
-        pinnedPanel.scrollTo(0, 0);
     }
 
     private void pasteFromClipboard() {
@@ -1441,7 +1410,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void openImportedRecord(GameRecord record, int message) {
         invalidatePendingGameLoad();
-        clearPinnedReading();
         game.startNew(record, false);
         showRecord();
         saveGame();

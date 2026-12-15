@@ -75,7 +75,7 @@ public class MainActivityCurrentMoveTest {
             scenario.onActivity(activity -> activity.parseShogiData(KIF));
             assertMove("3手目 ☗２六歩");
             for (int tab : new int[] {R.id.tab_comment, R.id.tab_record, R.id.tab_graph,
-                    R.id.tab_pinned, R.id.tab_reading}) {
+                    R.id.tab_reading}) {
                 onView(withId(tab)).perform(click());
                 assertMove("3手目 ☗２六歩");
             }

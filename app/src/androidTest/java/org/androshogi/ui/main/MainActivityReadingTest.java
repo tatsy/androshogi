@@ -1,17 +1,13 @@
 package org.androshogi.ui.main;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,61 +28,37 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
-/** Pinned readings are snapshots, independent of navigation and subsequent searches. */
+/** The reading follows the current position and accepted searches. */
 @RunWith(AndroidJUnit4.class)
-public class MainActivityPinnedReadingTest {
+public class MainActivityReadingTest {
     private static final String KIF = "手合割：平手\n先手：B\n後手：W\n"
             + "手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n";
 
     @Test
-    public void snapshotSurvivesNavigationAndUpdatesAndCanBeReplaced() {
-        AtomicReference<String> pinned = new AtomicReference<>();
+    public void storedReadingFollowsTheDisplayedPosition() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 activity.parseShogiData(KIF);
-                assertFalse(activity.findViewById(R.id.pin_reading_button).isEnabled());
+                assertEquals(4, tabs(activity).getChildCount());
+                assertEquals(R.id.tab_reading, tabs(activity).getCheckedButtonId());
                 showCandidates(activity, 120);
-                assertTrue(activity.findViewById(R.id.pin_reading_button).isEnabled());
-                pinned.set(activity.getString(R.string.pinned_reading_title, 2) + "\n\n"
-                        + ((TextView) activity.findViewById(R.id.engine_view)).getText());
-            });
-            onView(withId(R.id.pin_reading_button)).perform(click());
-            onView(withId(R.id.pinned_reading_view)).check(matches(withText(pinned.get())));
-            scenario.onActivity(activity -> {
-                assertEquals(R.id.tab_pinned, tabs(activity).getCheckedButtonId());
-                // Even a fresh search update for the same position must not change the snapshot or tab.
                 EngineView reading = activity.findViewById(R.id.engine_view);
                 BoardView board = activity.findViewById(R.id.board_view);
-                Board position = new Board(board.getSFEN());
-                try {
-                    reading.onEngineUpdated(position, candidates(480));
-                } finally {
-                    position.cleanup();
-                }
-                assertEquals(R.id.tab_pinned, tabs(activity).getCheckedButtonId());
+                String stored = reading.getText().toString();
+                assertTrue(stored.startsWith(activity.getString(R.string.analysis_stored_marker)));
+                board.backwardBoard();
+                assertEquals("", reading.getText().toString());
+                board.forwardBoard();
+                assertEquals(stored, reading.getText().toString());
             });
-            onView(withId(R.id.backward_button)).perform(click());
-            onView(withId(R.id.pinned_reading_view)).check(matches(withText(pinned.get())));
-            scenario.onActivity(activity -> {
-                assertFalse(activity.findViewById(R.id.pin_reading_button).isEnabled());
-                ((BoardView) activity.findViewById(R.id.board_view)).seekTo(2);
-                showCandidates(activity, 480);
-                tabs(activity).check(R.id.tab_reading);
-                pinned.set(activity.getString(R.string.pinned_reading_title, 2) + "\n\n"
-                        + ((TextView) activity.findViewById(R.id.engine_view)).getText());
-            });
-            onView(withId(R.id.pin_reading_button)).perform(click());
-            onView(withId(R.id.pinned_reading_view)).check(matches(withText(pinned.get())));
-            scenario.onActivity(activity -> activity.parseShogiData(KIF));
-            onView(withId(R.id.pinned_reading_view)).check(matches(withText(R.string.pinned_reading_empty)));
         }
     }
 
     @Test
-    public void bothReadingsScrollAndAnUpdatePreservesTheReadingScrollPosition() {
+    public void readingScrollSurvivesUpdatesAndResetsOnNavigation() {
         AtomicInteger previousScroll = new AtomicInteger();
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
@@ -95,7 +67,6 @@ public class MainActivityPinnedReadingTest {
                 // Force a small viewport so this also exercises scrolling on large emulators.
                 ScrollView scroll = activity.findViewById(R.id.reading_scroll);
                 scroll.getLayoutParams().height = 60;
-                ((android.widget.LinearLayout.LayoutParams) scroll.getLayoutParams()).weight = 0;
                 scroll.requestLayout();
             });
             onView(withId(R.id.reading_scroll)).check(matches(isDisplayed()));
@@ -116,21 +87,8 @@ public class MainActivityPinnedReadingTest {
                 assertEquals(before, scroll.getScrollY());
             });
             onView(withId(R.id.reading_scroll)).check(matches(isDisplayed()));
-            scenario.onActivity(activity -> assertEquals(previousScroll.get(),
-                    activity.findViewById(R.id.reading_scroll).getScrollY()));
-            onView(withId(R.id.pin_reading_button)).perform(click());
             scenario.onActivity(activity -> {
-                ScrollView scroll = activity.findViewById(R.id.pinned_panel);
-                scroll.getLayoutParams().height = 60;
-                scroll.requestLayout();
-            });
-            onView(withId(R.id.pinned_panel)).check(matches(isDisplayed()));
-            scenario.onActivity(activity -> {
-                ScrollView scroll = activity.findViewById(R.id.pinned_panel);
-                assertTrue(scroll.canScrollVertically(1));
-                scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
-                assertTrue(scroll.getScrollY() > 0);
-                assertFalse(scroll.canScrollVertically(1));
+                assertEquals(previousScroll.get(), activity.findViewById(R.id.reading_scroll).getScrollY());
                 ((BoardView) activity.findViewById(R.id.board_view)).backwardBoard();
                 assertEquals(0, activity.findViewById(R.id.reading_scroll).getScrollY());
             });
@@ -138,14 +96,12 @@ public class MainActivityPinnedReadingTest {
     }
 
     @Test
-    public void onlyAnAcceptedSearchSwitchesToReadingAndKeepsThePin() {
+    public void onlyAnAcceptedSearchSwitchesToReading() {
         AtomicReference<File> temporaryModel = new AtomicReference<>();
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 activity.parseShogiData(KIF);
-                showCandidates(activity, 120);
-                activity.findViewById(R.id.pin_reading_button).performClick();
-                String pinned = ((TextView) activity.findViewById(R.id.pinned_reading_view)).getText().toString();
+                tabs(activity).check(R.id.tab_graph);
                 try {
                     Field field = MainActivity.class.getDeclaredField("engine");
                     field.setAccessible(true);
@@ -158,16 +114,14 @@ public class MainActivityPinnedReadingTest {
 
                     engine.acceptSearch = false;
                     activity.findViewById(R.id.hint_button).performClick();
-                    assertEquals(R.id.tab_pinned, tabs(activity).getCheckedButtonId());
+                    assertEquals(R.id.tab_graph, tabs(activity).getCheckedButtonId());
                     engine.acceptSearch = true;
                     activity.findViewById(R.id.hint_button).performClick();
                     assertEquals(R.id.tab_reading, tabs(activity).getCheckedButtonId());
-                    assertEquals(pinned, ((TextView) activity.findViewById(R.id.pinned_reading_view))
-                            .getText().toString());
-                    tabs(activity).check(R.id.tab_pinned);
-                    // Stopping a search must not take the user away from the pinned reading.
+                    tabs(activity).check(R.id.tab_graph);
+                    // Stopping a search must not take the user away from the selected tab.
                     activity.findViewById(R.id.hint_button).performClick();
-                    assertEquals(R.id.tab_pinned, tabs(activity).getCheckedButtonId());
+                    assertEquals(R.id.tab_graph, tabs(activity).getCheckedButtonId());
                 } catch (ReflectiveOperationException | java.io.IOException e) {
                     throw new AssertionError(e);
                 }
