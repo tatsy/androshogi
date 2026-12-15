@@ -12,6 +12,9 @@ public final class Opening {
     private final String[] castles = {"", ""};
     private final int[] established = {-1, -1};
     private final boolean[] exchanged = new boolean[2];
+    // A right silver retreating from 56 to 67 (54 to 43 for White) can
+    // momentarily match the same three squares as a Gangi formation.
+    private final int[] leftSilver = {Shogi.Square.I7.ordinal(), Shogi.Square.A3.ordinal()};
     private String common = "";
     private int commonPly;
     private final boolean partial;
@@ -44,6 +47,10 @@ public final class Opening {
         if (Move.isDrop(move)) return;
         int side = board.turn();
         int dest = Move.dest(move);
+        if (dest == leftSilver[1 - side]) leftSilver[1 - side] = -1;
+        if (Move.source(move) == leftSilver[side]) {
+            leftSilver[side] = Move.isProm(move) ? -1 : dest;
+        }
         int target = board.piece(dest) & 15;
         int file = dest / 9 + 1;
         int rank = dest % 9 + 1;
@@ -78,7 +85,10 @@ public final class Opening {
         if (side == 1) king = 80 - king;
         int k = (king / 9 + 1) * 10 + king % 9 + 1;
         boolean yagura = at(p, side, 77) == 4 && at(p, side, 67) == 5;
-        boolean ganki = at(p, side, 67) == 4 && at(p, side, 78) == 5 && at(p, side, 66) == 1;
+        // A game imported mid-way has no reliable history of the two silvers.
+        int silverSquare = side == 0 ? Shogi.Square.G6.ordinal() : Shogi.Square.C4.ordinal();
+        boolean ganki = (partial || leftSilver[side] == silverSquare)
+                && at(p, side, 67) == 4 && at(p, side, 78) == 5 && at(p, side, 66) == 1;
         if (style.isEmpty() && !ranging(side)) {
             if (yagura) style = "矢倉";
             else if (ganki) style = "雁木";
