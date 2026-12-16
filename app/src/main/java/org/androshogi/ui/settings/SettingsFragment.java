@@ -232,7 +232,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     Toast.makeText(app, app.getString(R.string.pref_book_imported, imported),
                             Toast.LENGTH_LONG).show();
                 } else if (isResumed()) {
-                    new MaterialAlertDialogBuilder(requireContext(), R.style.ThemeOverlay_Androshogi_AlertDialog)
+                    new MaterialAlertDialogBuilder(requireContext())
                             .setTitle(R.string.pref_book_failed_title)
                             .setMessage(R.string.pref_book_failed_message)
                             .setPositiveButton(android.R.string.ok, null)
@@ -298,8 +298,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     Toast.makeText(requireContext(), R.string.pref_eval_file_imported,
                             Toast.LENGTH_LONG).show();
                 } else {
-                    new MaterialAlertDialogBuilder(requireContext(),
-                            R.style.ThemeOverlay_Androshogi_AlertDialog)
+                    new MaterialAlertDialogBuilder(requireContext())
                             .setTitle(R.string.pref_eval_file_failed_title)
                             .setMessage(R.string.pref_eval_file_failed_message)
                             .setPositiveButton(android.R.string.ok, null)

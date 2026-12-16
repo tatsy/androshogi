@@ -5,13 +5,17 @@
         <item name="colorOnPrimary">@color/theme_light_on_primary</item>
     </style>
 
-    <style name="Theme.Androshogi" parent="Base.Theme.Androshogi" />
+    <style name="Theme.Androshogi" parent="Base.Theme.Androshogi">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Androshogi.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Androshogi.AlertDialog</item>
+    </style>
 
-    <!-- ダイアログ。ボタンの文字も RadioButton のチェックも colorPrimary で描かれるので、
-         面の上で読めるアクセントに差し替える。色は設定に応じて values-night 側に切り替わる。
-         ダイアログ自体の体裁はテーマの materialAlertDialogTheme が与えるので、
-         ここで上書きするのはアクセントだけにする。 -->
-    <style name="ThemeOverlay.Androshogi.AlertDialog" parent="">
+    <!-- Use the foreground accent for dialog actions, including AndroidX preference dialogs. -->
+    <style name="ThemeOverlay.Androshogi.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/accent_on_surface</item>
+    </style>
+
+    <style name="ThemeOverlay.Androshogi.AlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
         <item name="colorPrimary">@color/accent_on_surface</item>
     </style>
 </resources>

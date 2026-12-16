@@ -19,7 +19,8 @@ final class AnalysisDialog {
     }
 
     static void show(Context context, Callback callback) {
-        LayoutInflater inflater = LayoutInflater.from(context);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        LayoutInflater inflater = LayoutInflater.from(builder.getContext());
         View dialogView = inflater.inflate(R.layout.dialog_engine_parameters, null);
 
         Spinner timeSpinner = dialogView.findViewById(R.id.consider_time_spinner);
@@ -51,8 +52,6 @@ final class AnalysisDialog {
         }
 
         // ダイアログの表示
-        MaterialAlertDialogBuilder builder =
-                new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog);
         builder.setTitle("棋譜検討");
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
         scroll.addView(dialogView);

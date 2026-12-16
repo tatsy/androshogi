@@ -438,7 +438,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showMissingEvaluationDialog() {
-        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.engine_eval_missing_title)
                 .setMessage(R.string.engine_eval_missing_message)
                 .setPositiveButton(android.R.string.ok, null)
@@ -1195,7 +1195,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             sfen = SfenParser.parse(text);
         } catch (IllegalArgumentException e) {
-            new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Androshogi_AlertDialog)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.sfen_parse_error_title)
                     .setMessage(e.getMessage())
                     .setPositiveButton(android.R.string.ok, null)
@@ -1247,7 +1247,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void promptForKifFolder() {
-        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.kifu_folder_title)
                 .setMessage(R.string.kifu_folder_message)
                 .setPositiveButton(R.string.kifu_folder_choose,
@@ -1399,7 +1399,7 @@ public class MainActivity extends AppCompatActivity {
             parser = KifParser.parse(data);
         } catch (KifParser.KifParseException e) {
             Log.w(TAG, "Failed to parse KIF", e);
-            new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Androshogi_AlertDialog)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.kifu_parse_error_title)
                     .setMessage(e.getMessage())
                     .setPositiveButton(android.R.string.ok, null)

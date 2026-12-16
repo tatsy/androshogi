@@ -217,6 +217,7 @@
                     android:maxLines="1"
                     android:textSize="12sp"
                     android:fontFamily="@font/noto_sans_jp"
+                    android:textColor="@color/accent_on_surface"
                     android:text="@string/edit_comment" />
 
                 <TextView

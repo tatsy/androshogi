@@ -217,17 +217,18 @@ public class GameListActivity extends AppCompatActivity {
     }
 
     private void showFilter() {
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
         android.widget.LinearLayout form = new android.widget.LinearLayout(this);
         form.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad = (int)(20 * getResources().getDisplayMetrics().density);
         form.setPadding(pad, 0, pad, 0);
-        android.widget.EditText text = new android.widget.EditText(this);
+        android.widget.EditText text = new android.widget.EditText(builder.getContext());
         text.setHint("名前・棋戦・戦型・作成日（年-月-日）");
         text.setText(query);
         form.addView(text);
         android.widget.Spinner status = choices(form, filter, "すべて", "解析結果あり", "解析結果なし");
         android.widget.Spinner order = choices(form, sort, "更新日時順", "作成日時順");
-        new MaterialAlertDialogBuilder(this).setTitle("検索と並べ替え").setView(form)
+        builder.setTitle("検索と並べ替え").setView(form)
                 .setPositiveButton("適用", (d,w) -> {
                     query = text.getText().toString().trim();
                     filter = status.getSelectedItemPosition();
@@ -353,7 +354,7 @@ public class GameListActivity extends AppCompatActivity {
     private void confirmDelete(List<String> ids, String message) {
         if (busy() || dialogOpen || ids.isEmpty()) return;
         dialogOpen = true;
-        new MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.game_list_delete_title)
                 .setMessage(message)
                 .setPositiveButton(R.string.game_list_delete_action, (d, which) -> model.delete(ids))

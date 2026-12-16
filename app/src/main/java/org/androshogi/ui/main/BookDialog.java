@@ -38,7 +38,7 @@ final class BookDialog {
         this.flipped = flipped;
         GameRecord record = model.game.record();
         String[] options = {"現在局面の定跡", "個人定跡・保存済みの採用手", "棋譜の次の手を個人定跡に登録"};
-        new MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        new MaterialAlertDialogBuilder(activity)
                 .setTitle("戦型・定跡")
                 .setItems(options, (d,i) -> {
                     if (record != model.game.record()) return;
@@ -51,10 +51,10 @@ final class BookDialog {
         if (r.isAtEnd()) { toast("登録したい手の直前に移動してください"); return; }
         String sfen = ((BoardView)activity.findViewById(R.id.board_view)).getSFEN();
         int next = r.nextMove();
-        EditText note = new EditText(activity);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity);
+        EditText note = new EditText(builder.getContext());
         note.setHint("メモ（任意）");
-        new MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Androshogi_AlertDialog)
-                .setTitle(new Move(next) + "を登録・更新")
+        builder.setTitle(new Move(next) + "を登録・更新")
                 .setView(note).setPositiveButton("保存", (d,i) -> {
                     String text = note.getText().toString();
                     Book.IO.execute(() -> {
@@ -67,7 +67,7 @@ final class BookDialog {
     }
 
     private void showMissingBook() {
-        new MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.book_missing_title)
                 .setMessage(R.string.book_missing_message)
                 .setPositiveButton(R.string.book_open_settings, (d, i) ->
@@ -113,7 +113,7 @@ final class BookDialog {
         if (flipped) preview.flipUpsideDown();
         preview.showCandidates(result.arrows);
         panel.addView(preview);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(activity, R.style.ThemeOverlay_Androshogi_AlertDialog)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
                 .setTitle(personal ? "個人定跡" : "定跡（赤い矢印）")
                 .setView(scroll).setNegativeButton("閉じる", null).create();
         for (int i = 0; i < result.labels.size(); i++) {

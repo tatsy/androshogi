@@ -18,12 +18,12 @@ final class CommentEditDialog {
     private CommentEditDialog() {}
 
     static void show(Context context, String comment, Callback callback) {
-        View view = LayoutInflater.from(context).inflate(R.layout.dialog_comment_edit, null);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        View view = LayoutInflater.from(builder.getContext()).inflate(R.layout.dialog_comment_edit, null);
         EditText editor = view.findViewById(R.id.comment_edit_text);
         editor.setText(comment == null ? "" : comment);
         editor.setSelection(editor.length());
-        new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog)
-                .setTitle(R.string.edit_comment)
+        builder.setTitle(R.string.edit_comment)
                 .setView(view)
                 .setPositiveButton(R.string.save_comment, (dialog, which) -> callback.onSave(
                         normalizeLineEndings(editor.getText().toString())))

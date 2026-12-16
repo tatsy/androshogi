@@ -841,8 +841,7 @@ public class BoardView extends View implements EngineUpdateListener {
     }
 
     private void showPromotionDialog(Context context, PromotionCallback callback) {
-        MaterialAlertDialogBuilder builder =
-                new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
         builder.setTitle("成り・不成");
         builder.setMessage("成りますか？");
 

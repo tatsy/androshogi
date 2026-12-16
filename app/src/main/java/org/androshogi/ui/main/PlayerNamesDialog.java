@@ -19,7 +19,8 @@ final class PlayerNamesDialog {
     }
 
     static void show(Context context, GameRecord record, Callback callback) {
-        View view = LayoutInflater.from(context).inflate(R.layout.dialog_player_names, null);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        View view = LayoutInflater.from(builder.getContext()).inflate(R.layout.dialog_player_names, null);
         EditText event = view.findViewById(R.id.event_name);
         EditText black = view.findViewById(R.id.black_player_name);
         EditText white = view.findViewById(R.id.white_player_name);
@@ -32,8 +33,7 @@ final class PlayerNamesDialog {
 
         ScrollView scroll = new ScrollView(context);
         scroll.addView(view);
-        new MaterialAlertDialogBuilder(context, R.style.ThemeOverlay_Androshogi_AlertDialog)
-                .setTitle(R.string.edit_player_names)
+        builder.setTitle(R.string.edit_player_names)
                 .setView(scroll)
                 .setPositiveButton(R.string.save_player_names, (dialog, which) -> callback.onSave(
                         normalize(event.getText(), ""),
