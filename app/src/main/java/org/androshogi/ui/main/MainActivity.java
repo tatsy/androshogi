@@ -803,26 +803,23 @@ public class MainActivity extends AppCompatActivity {
 
     private void showMistakes() {
         GameRecord record = game.record();
-        List<String> labels = new java.util.ArrayList<>();
-        List<Integer> plies = new java.util.ArrayList<>();
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this);
+        MistakeListAdapter adapter = new MistakeListAdapter(dialog.getContext());
         for (int ply = 1; ply <= record.length(); ply++) {
             int severity = game.analysis().mistake(ply);
             if (severity == 0) continue;
-            PositionAnalysis before = game.analysis().get(ply - 1);
-            String best = before.bestMoveUsi();
-            List<Integer> line = best == null ? Collections.emptyList()
-                    : org.androshogi.shogi.Position.line(before.sfen(), Collections.singletonList(best));
-            labels.add(ply + "手目 " + moveListAdapter.describeMove(ply - 1)
-                    + (severity == 2 ? "　悪手候補" : "　疑問手候補")
-                    + (line.isEmpty() ? "" : "\n最善手候補 " + new Move(line.get(0))));
-            plies.add(ply);
+            adapter.addMove(ply, severity, moveListAdapter.describeMove(ply - 1),
+                    game.analysis().get(ply - 1));
         }
-        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this).setTitle("悪手・疑問手の候補");
-        if (labels.isEmpty()) dialog.setMessage("連続して解析した局面で該当する手がありません。");
-        else dialog.setItems(labels.toArray(new String[0]), (d,i) -> {
-            if (record == game.record()) boardView.seekTo(plies.get(i));
-        });
-        dialog.setNegativeButton(android.R.string.cancel, null).show();
+        if (adapter.isEmpty()) {
+            dialog.setTitle(R.string.mistakes_title)
+                    .setMessage("連続して解析した局面で該当する手がありません。");
+        } else {
+            dialog.setCustomTitle(adapter.header()).setAdapter(adapter, (d, i) -> {
+                if (record == game.record()) boardView.seekTo(adapter.getItem(i).ply());
+            });
+        }
+        dialog.setNegativeButton("閉じる", null).show();
     }
 
     private void showBranchDialog() {

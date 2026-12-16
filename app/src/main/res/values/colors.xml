@@ -28,4 +28,8 @@
     <color name="theme_light_on_primary">#ffffffff</color>
     <color name="theme_dark_primary">#ff4f5b93</color>
     <color name="theme_dark_on_primary">#ffffffff</color>
+    <color name="blunder_marker">#dc4545</color>
+    <color name="inaccuracy_marker">#e69c16</color>
+    <color name="blunder_label">#ac2525</color>
+    <color name="inaccuracy_label">#805200</color>
 </resources>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="mistakes_title">悪手・疑問手の一覧</string>
     <string name="app_name">AndroShogi</string>
     <string name="default_black_name">先手</string>
     <string name="default_white_name">後手</string>

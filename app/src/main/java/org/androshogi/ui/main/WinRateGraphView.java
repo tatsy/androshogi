@@ -63,6 +63,8 @@ public class WinRateGraphView extends View {
     private final Path linePath = new Path();
     private final Path fillPath = new Path();
 
+    private final int blunderColor;
+    private final int inaccuracyColor;
     private final float density;
     /** Room for the labels: percentages on the left, move numbers below. */
     private final float leftInset;
@@ -74,6 +76,8 @@ public class WinRateGraphView extends View {
 
     public WinRateGraphView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        blunderColor = context.getColor(R.color.blunder_marker);
+        inaccuracyColor = context.getColor(R.color.inaccuracy_marker);
         density = getResources().getDisplayMetrics().density;
         leftInset = 30 * density;
         bottomInset = 16 * density;
@@ -222,7 +226,7 @@ public class WinRateGraphView extends View {
             PositionAnalysis a = analysis.get(ply);
             int severity = analysis.mistake(ply);
             if (severity > 0) {
-                marker.setColor(severity == 2 ? 0xffdc4545 : 0xffe69c16);
+                marker.setColor(severity == 2 ? blunderColor : inaccuracyColor);
                 canvas.drawCircle(xOf(ply), yOf(a.winRateForBlack()), 4 * density, marker);
             } else if (a != null && a.hasScore() && isIsolated(ply)) {
                 canvas.drawCircle(xOf(ply), yOf(a.winRateForBlack()), 2.5f * density, linePaint);

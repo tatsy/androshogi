@@ -43,6 +43,35 @@ public class MainActivityReadingTest {
     private static final String KIF = "手合割：平手\n先手：B\n後手：W\n"
             + "手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n";
 
+    @Test public void mistakeListShowsBothGradesAndJumpsToPlayedMove() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.parseShogiData(KIF);
+                GameSession game = gameSession(activity);
+                BoardView board = activity.findViewById(R.id.board_view);
+                double scale = PositionAnalysis.winRateScale();
+                // Black's win rate goes from 88% to 50% to 65%.
+                int[] scores = {(int) (2 * scale), 0, (int) (0.6 * scale)};
+                String[] moves = {"2g2f", "8c8d", "2g2f"};
+                for (int ply = 0; ply < scores.length; ply++) {
+                    board.seekTo(ply);
+                    EngineInfo info = EngineInfo.parse("info depth 12 score cp " + scores[ply]
+                            + " pv " + moves[ply]);
+                    game.analysis().put(ply, PositionAnalysis.from(board.getSFEN(),
+                            java.util.Collections.singletonList(info), moves[ply]));
+                }
+            });
+            onView(withId(R.id.menu_button)).perform(click());
+            MainActivityMenuActions.menuItem(R.id.mistakes).perform(click());
+            for (String text : new String[]{"悪手・疑問手の一覧", "悪手 1件", "疑問手 1件",
+                    "悪手", "疑問手", "最善手　☗２六歩", "最善手　☖８四歩"}) {
+                onView(withText(text)).inRoot(isDialog()).check(matches(isDisplayed()));
+            }
+            onView(withText("悪手")).inRoot(isDialog()).perform(click());
+            onView(withId(R.id.current_move_view)).check(matches(withText("1手目 ☗７六歩")));
+        }
+    }
+
     @Test public void tapOnSecondStoredCandidateKeepsItsLineAcrossAnEngineUpdate() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
@@ -190,17 +219,21 @@ public class MainActivityReadingTest {
         return activity.findViewById(R.id.info_tabs);
     }
 
-    private static void showCandidates(MainActivity activity, List<EngineInfo> infos) {
+    private static GameSession gameSession(MainActivity activity) {
         try {
             Field field = MainActivity.class.getDeclaredField("game");
             field.setAccessible(true);
-            GameSession game = (GameSession) field.get(activity);
-            BoardView board = activity.findViewById(R.id.board_view);
-            game.analysis().put(2, PositionAnalysis.from(board.getSFEN(), infos, "2g2f"));
-            board.seekTo(2);
+            return (GameSession) field.get(activity);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static void showCandidates(MainActivity activity, List<EngineInfo> infos) {
+        GameSession game = gameSession(activity);
+        BoardView board = activity.findViewById(R.id.board_view);
+        game.analysis().put(2, PositionAnalysis.from(board.getSFEN(), infos, "2g2f"));
+        board.seekTo(2);
     }
 
     private static List<EngineInfo> candidates(int score) {

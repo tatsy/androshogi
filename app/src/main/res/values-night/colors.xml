@@ -6,4 +6,6 @@
          勝率グラフの線もダイアログのボタンの文字も読める。 -->
     <color name="accent_on_surface">#ffb0c0f0</color>
     <color name="win_rate_fill">#4db0c0f0</color>
+    <color name="blunder_label">#ff9494</color>
+    <color name="inaccuracy_label">#ffca61</color>
 </resources>
