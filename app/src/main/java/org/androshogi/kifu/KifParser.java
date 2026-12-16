@@ -179,53 +179,39 @@ public class KifParser {
                 }
             }
 
-            if (m.groupCount() >= 1) {
-                String result = m.group(1);
-                if (result == null) {
-                    throw new RuntimeException("Game result hasn't been detected");
-                }
+            // Only the terminal tokens listed in MOVE_RE have no destination.
+            String douText = m.group(2);
+            if (douText == null) {
+                return new Object[]{null, time, m.group(1)};
+            }
 
-                if (result.equals("入玉勝ち") || result.equals("中断") || result.equals("投了") ||
-                    result.equals("持将棋") || result.equals("千日手") || result.equals("詰み") ||
-                    result.equals("切れ負け") || result.equals("反則勝ち") || result.equals("反則負け")) {
-                    // 終局
-                    return new Object[]{null, time, m.group(1)};
+            Shogi.PieceType pieceType = Shogi.PieceType.fromKanji(m.group(5));
+            // 駒が動く先の座標を取得
+            int squareTo = 0;
+            if (douText.startsWith("同")) {
+                squareTo = Move.dest(board.peek());
+            } else {
+                Integer toField = Shogi.ZenkakuNumber.parse(m.group(3));
+                Integer toRank = Shogi.KanjiNumber.parse(m.group(4));
+                if (toField != null && toRank != null) {
+                    squareTo = (toRank - 1) + (toField - 1) * 9;
                 } else {
-                    // 終局でない
-                    Shogi.PieceType pieceType = Shogi.PieceType.fromKanji(m.group(5));
-                    String douText = m.group(2);
-                    if (douText == null) {
-                        throw new RuntimeException(String.format("Unknown dou flag: %s", m.group(2)));
-                    }
-
-                    // 駒が動く先の座標を取得
-                    int squareTo = 0;
-                    if (douText.startsWith("同")) {
-                        squareTo = Move.dest(board.peek());
-                    } else {
-                        Integer toField = Shogi.ZenkakuNumber.parse(m.group(3));
-                        Integer toRank = Shogi.KanjiNumber.parse(m.group(4));
-                        if (toField != null && toRank != null) {
-                            squareTo = (toRank - 1) + (toField - 1) * 9;
-                        } else {
-                            throw new RuntimeException(String.format("Invalid destination coordinate: %s, %s", m.group(3), m.group(4)));
-                        }
-                    }
-
-                    // 着手の処理
-                    if (m.group(6).equals("打") || (m.group(8).equals("0") && m.group(9).equals("0"))) {
-                        // 持駒を打つ
-                        return new Object[] {board.getDropMove(squareTo, pieceType),time, null};
-                    } else {
-                        // 盤上の駒を動かす
-                        int from_field = Integer.parseInt(m.group(8)) - 1;
-                        int from_rank = Integer.parseInt(m.group(9)) - 1;
-                        int squareFrom = from_rank + from_field * 9;
-
-                        boolean promotion = m.group(7).equals("成");
-                        return new Object[] {board.getMove(squareFrom, squareTo, promotion), time, null};
-                    }
+                    throw new RuntimeException(String.format("Invalid destination coordinate: %s, %s", m.group(3), m.group(4)));
                 }
+            }
+
+            // 着手の処理
+            if (m.group(6).equals("打") || (m.group(8).equals("0") && m.group(9).equals("0"))) {
+                // 持駒を打つ
+                return new Object[] {board.getDropMove(squareTo, pieceType),time, null};
+            } else {
+                // 盤上の駒を動かす
+                int from_field = Integer.parseInt(m.group(8)) - 1;
+                int from_rank = Integer.parseInt(m.group(9)) - 1;
+                int squareFrom = from_rank + from_field * 9;
+
+                boolean promotion = m.group(7).equals("成");
+                return new Object[] {board.getMove(squareFrom, squareTo, promotion), time, null};
             }
         }
         return new Object[] {null, null, null};
