@@ -8,7 +8,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.androshogi.R;
 import org.androshogi.game.GameRecord;
 import org.androshogi.opening.Book;
-import org.androshogi.shogi.Move;
 import org.androshogi.ui.settings.SettingsActivity;
 
 import java.util.ArrayList;
@@ -18,7 +17,6 @@ import java.util.List;
 final class BookDialog {
     private final MainActivity activity;
     private final MainViewModel model;
-    private boolean flipped;
     private int request;
 
     BookDialog(MainActivity activity, MainViewModel model) {
@@ -34,38 +32,6 @@ final class BookDialog {
         });
     }
 
-    void open(boolean flipped) {
-        this.flipped = flipped;
-        GameRecord record = model.game.record();
-        String[] options = {"現在局面の定跡", "個人定跡・保存済みの採用手", "棋譜の次の手を個人定跡に登録"};
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle("戦型・定跡")
-                .setItems(options, (d,i) -> {
-                    if (record != model.game.record()) return;
-                    if (i < 2) lookup(i == 1);
-                    else register(record);
-                }).show();
-    }
-
-    private void register(GameRecord r) {
-        if (r.isAtEnd()) { toast("登録したい手の直前に移動してください"); return; }
-        String sfen = ((BoardView)activity.findViewById(R.id.board_view)).getSFEN();
-        int next = r.nextMove();
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity);
-        EditText note = new EditText(builder.getContext());
-        note.setHint("メモ（任意）");
-        builder.setTitle(new Move(next) + "を登録・更新")
-                .setView(note).setPositiveButton("保存", (d,i) -> {
-                    String text = note.getText().toString();
-                    Book.IO.execute(() -> {
-                        try (Book book = new Book(activity)) {
-                            book.register(sfen, Move.toUSI(next), text);
-                            toast("個人定跡に登録しました");
-                        } catch (Exception e) { toast("保存できませんでした"); }
-                    });
-                }).setNegativeButton(android.R.string.cancel, null).show();
-    }
-
     private void showMissingBook() {
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.book_missing_title)
@@ -76,28 +42,27 @@ final class BookDialog {
                 .show();
     }
 
-    private void lookup(boolean personal) {
+    void open(boolean flipped) {
         int token = ++request;
         GameRecord source = model.game.record();
         GameRecord copy = new GameRecord(source);
         Book.IO.execute(() -> {
             long start = android.os.SystemClock.elapsedRealtime();
             try (Book book = new Book(activity)) {
-                Book.Result result = !personal && !book.hasEntries()
-                        ? null : book.lookup(copy, personal ? model.store : null);
+                Book.Result result = book.hasEntries() ? book.lookup(copy) : null;
                 android.util.Log.i("Book", "lookup ms=" + (android.os.SystemClock.elapsedRealtime() - start)
                         + " heap=" + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
                 activity.runOnUiThread(() -> {
                     if (!alive() || token != request || model.game.record() != source
                             || source.currentNodeId() != copy.currentNodeId()) return;
                     if (result == null) showMissingBook();
-                    else display(source, copy, result, personal);
+                    else display(source, copy, result, flipped);
                 });
             } catch (Exception e) { toast("定跡を読み込めませんでした"); }
         });
     }
 
-    private void display(GameRecord source, GameRecord copy, Book.Result result, boolean personal) {
+    private void display(GameRecord source, GameRecord copy, Book.Result result, boolean flipped) {
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(activity);
@@ -114,7 +79,7 @@ final class BookDialog {
         preview.showCandidates(result.arrows);
         panel.addView(preview);
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
-                .setTitle(personal ? "個人定跡" : "定跡（赤い矢印）")
+                .setTitle(R.string.book_dialog_title)
                 .setView(scroll).setNegativeButton("閉じる", null).create();
         for (int i = 0; i < result.labels.size(); i++) {
             Button choice = new Button(activity);

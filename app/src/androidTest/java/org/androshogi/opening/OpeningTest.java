@@ -72,8 +72,6 @@ public class OpeningTest {
             String data = "#YANEURAOU-DB2016 1.00\nsfen " + Shogi.STARTING_SFEN.replace(" 1", " 9")
                     + "\n7g7f 3c3d 12 15 50\n";
             assertFalse(b.hasEntries());
-            b.register(Shogi.STARTING_SFEN, "2g2f", "personal");
-            assertFalse(b.hasEntries());
             assertEquals(1, b.replace(new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))));
             assertTrue(b.hasEntries());
             assertEquals("", b.sourceName());
@@ -86,12 +84,12 @@ public class OpeningTest {
             assertEquals("first.db", b.sourceName());
             GameRecord r = route("2g2f");
             r.seekStart();
-            Book.Result result = b.lookup(r, null);
+            Book.Result result = b.lookup(r);
             assertEquals(Arrays.asList("7g7f","3c3d"), result.lines.get(0));
             assertTrue(result.summary.contains("1手目で登録手から外れました"));
             assertEquals(0, r.currentPly());
             r.seek(1);
-            assertTrue(b.lookup(r, null).summary.contains("この局面の登録手はありません"));
+            assertTrue(b.lookup(r).summary.contains("この局面の登録手はありません"));
         }
     }
 }

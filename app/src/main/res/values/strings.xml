@@ -136,6 +136,8 @@
     <string name="pref_book_failed_title">定跡を取り込めませんでした</string>
     <string name="pref_book_failed_message">やねうら王のテキスト定跡（.db）を選び、読み取り権限と空き容量を確認してください。以前の定跡は保持されます。</string>
     <string name="pref_book_unavailable">定跡を確認できませんでした。タップして再設定</string>
+    <string name="show_book">定跡の表示</string>
+    <string name="book_dialog_title">定跡（赤い矢印）</string>
     <string name="book_missing_title">定跡ファイルが未設定です</string>
     <string name="book_missing_message">設定の「定跡ファイル（.db）」で、やねうら王のテキスト定跡を選択してください。</string>
     <string name="book_open_settings">設定を開く</string>

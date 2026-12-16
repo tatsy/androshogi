@@ -67,7 +67,7 @@
     </group>
 
     <group android:orderInCategory="35">
-        <item android:id="@+id/book" android:title="戦型・定跡" />
+        <item android:id="@+id/book" android:title="@string/show_book" />
         <item android:id="@+id/variation_board" android:title="継ぎ盤・読み筋再生" />
         <item android:id="@+id/mistakes" android:title="悪手・疑問手の候補" />
         <item android:id="@+id/backup" android:title="バックアップと復元" />

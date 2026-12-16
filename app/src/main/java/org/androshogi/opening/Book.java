@@ -10,13 +10,11 @@ import org.androshogi.shogi.Board;
 import org.androshogi.shogi.Move;
 import org.androshogi.shogi.Position;
 import org.androshogi.shogi.Shogi;
-import org.androshogi.storage.GameStore;
-import org.androshogi.storage.GameSummary;
-import org.androshogi.storage.SavedGame;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
@@ -38,13 +36,11 @@ public final class Book implements AutoCloseable {
         db.execSQL("CREATE TABLE IF NOT EXISTS book (pos TEXT, move TEXT, reply TEXT, score INTEGER,"
                 + " depth INTEGER, frequency INTEGER, PRIMARY KEY(pos,move)) WITHOUT ROWID");
         db.execSQL("CREATE TABLE IF NOT EXISTS book_source (name TEXT NOT NULL)");
-        db.execSQL("CREATE TABLE IF NOT EXISTS personal (pos TEXT, move TEXT, note TEXT,"
-                + " PRIMARY KEY(pos,move)) WITHOUT ROWID");
     }
 
     public void close() { db.close(); }
 
-    /** An empty database may already exist for personal moves. Older imports have no source name. */
+    /** Check the actual entries because older imports have no source name. */
     public boolean hasEntries() {
         try (Cursor c = db.rawQuery("SELECT 1 FROM book LIMIT 1", null)) {
             return c.moveToFirst();
@@ -111,14 +107,14 @@ public final class Book implements AutoCloseable {
         public final List<Integer> arrows = new ArrayList<>();
     }
 
-    public Result lookup(GameRecord record, GameStore personal) {
+    public Result lookup(GameRecord record) {
         Board board = new Board(record.startSfen());
         Result result = new Result();
         try {
             String departure = "";
             for (int ply = 0; ply < record.currentPly(); ply++) {
                 String played = Move.toUSI(record.move(ply));
-                if (personal == null && departure.isEmpty()) {
+                if (departure.isEmpty()) {
                     try (Cursor c = moves(board)) {
                         boolean match = false;
                         while (c.moveToNext()) if (played.equals(c.getString(0))) match = true;
@@ -129,43 +125,39 @@ public final class Book implements AutoCloseable {
             }
             String sfen = board.getSFEN();
             String next = record.isAtEnd() ? "" : Move.toUSI(record.nextMove());
-            if (personal != null) {
-                ownMoves(result, personal, board, next);
-            } else {
-                try (Cursor c = moves(board)) {
-                    while (c.moveToNext()) {
-                        String move = c.getString(0);
-                        String reply = c.getString(1);
-                        List<String> line = new ArrayList<>();
-                        line.add(move);
-                        if (!reply.isEmpty()) line.add(reply);
-                        List<Integer> legal = Position.line(sfen, line);
-                        if (legal.isEmpty()) continue;
-                        line = new ArrayList<>(line.subList(0, legal.size()));
-                        Board replay = new Board(sfen);
-                        try {
-                            for (int code : legal) replay.push(code);
-                            while (line.size() < 20) {
-                                try (Cursor following = moves(replay)) {
-                                    if (!following.moveToFirst()) break;
-                                    String usi = following.getString(0);
-                                    int code = Position.resolve(replay, usi);
-                                    if (code == Shogi.MOVE_NONE) break;
-                                    line.add(usi);
-                                    replay.push(code);
-                                }
+            try (Cursor c = moves(board)) {
+                while (c.moveToNext()) {
+                    String move = c.getString(0);
+                    String reply = c.getString(1);
+                    List<String> line = new ArrayList<>();
+                    line.add(move);
+                    if (!reply.isEmpty()) line.add(reply);
+                    List<Integer> legal = Position.line(sfen, line);
+                    if (legal.isEmpty()) continue;
+                    line = new ArrayList<>(line.subList(0, legal.size()));
+                    Board replay = new Board(sfen);
+                    try {
+                        for (int code : legal) replay.push(code);
+                        while (line.size() < 20) {
+                            try (Cursor following = moves(replay)) {
+                                if (!following.moveToFirst()) break;
+                                String usi = following.getString(0);
+                                int code = Position.resolve(replay, usi);
+                                if (code == Shogi.MOVE_NONE) break;
+                                line.add(usi);
+                                replay.push(code);
                             }
-                        } finally { replay.cleanup(); }
-                        String description = "評価 " + c.getLong(2) + "　深さ " + c.getLong(3)
-                                + "　回数 " + c.getLong(4);
-                        append(result, board, line, legal.get(0), next, description);
-                    }
+                        }
+                    } finally { replay.cleanup(); }
+                    String description = "評価 " + c.getLong(2) + "　深さ " + c.getLong(3)
+                            + "　回数 " + c.getLong(4);
+                    append(result, board, line, legal.get(0), next, description);
                 }
-                if (departure.isEmpty() && !next.isEmpty() && !result.lines.isEmpty()) {
-                    boolean match = false;
-                    for (List<String> line : result.lines) if (next.equals(line.get(0))) match = true;
-                    if (!match) departure = (record.currentPly() + 1) + "手目で登録手から外れました";
-                }
+            }
+            if (departure.isEmpty() && !next.isEmpty() && !result.lines.isEmpty()) {
+                boolean match = false;
+                for (List<String> line : result.lines) if (next.equals(line.get(0))) match = true;
+                if (!match) departure = (record.currentPly() + 1) + "手目で登録手から外れました";
             }
             result.summary = Opening.classify(record, record.currentPly()).details()
                     + (departure.isEmpty() ? "" : "\n" + departure)
@@ -177,42 +169,6 @@ public final class Book implements AutoCloseable {
     private Cursor moves(Board board) {
         return db.rawQuery("SELECT move,reply,score,depth,frequency FROM book WHERE pos=? "
                 + "ORDER BY frequency DESC,score DESC", new String[]{Position.key(board.getSFEN())});
-    }
-
-    public void register(String sfen, String move, String note) {
-        db.execSQL("INSERT OR REPLACE INTO personal VALUES(?,?,?)",
-                new Object[]{Position.key(sfen), move, note});
-    }
-
-    private void ownMoves(Result result, GameStore store, Board current, String next) {
-        String key = Position.key(current.getSFEN());
-        Map<String,Integer> counts = new LinkedHashMap<>();
-        Map<String,String> notes = new HashMap<>();
-        try (Cursor c = db.rawQuery("SELECT move,note FROM personal WHERE pos=?", new String[]{key})) {
-            while (c.moveToNext()) {
-                counts.put(c.getString(0), 0);
-                notes.put(c.getString(0), c.getString(1));
-            }
-        }
-        for (GameSummary game : store.list()) {
-            if (!game.saved) continue;
-            SavedGame saved = store.load(game.id);
-            if (saved == null) continue;
-            GameRecord r = saved.record;
-            Board b = new Board(r.startSfen());
-            try {
-                for (int i = 0; i < r.length(); i++) {
-                    if (key.equals(Position.key(b.getSFEN())))
-                        counts.merge(Move.toUSI(r.move(i)), 1, Integer::sum);
-                    b.push(r.move(i));
-                }
-            } finally { b.cleanup(); }
-        }
-        for (String move : counts.keySet()) {
-            int code = Position.resolve(current, move);
-            if (code != Shogi.MOVE_NONE) append(result, current, Collections.singletonList(move),
-                    code, next, "保存済み " + counts.get(move) + "回　" + notes.getOrDefault(move, ""));
-        }
     }
 
     private void append(Result result, Board board, List<String> line, int move, String next, String detail) {
