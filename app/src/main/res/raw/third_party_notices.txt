@@ -64,6 +64,7 @@ AndroShogi は GNU General Public License v3.0（`LICENSE`）で公開してい�
 
 - クレジット: ノタの森
 - 配置: `app/src/main/res/raw/koma_sound.wav`
+- 加工: 冒頭の約62ミリ秒をカットし、切り口に約0.7ミリ秒のフェードインを適用
 - 出典: http://notanomori.net/sound/4389/
 - 利用規約: http://notanomori.net/termsofuse/
 - ライセンス: Creative Commons Attribution 3.0 Unported

@@ -186,6 +186,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        moveSoundPlayer = new MoveSoundPlayer(this);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -200,7 +201,6 @@ public class MainActivity extends AppCompatActivity {
 
         // Components
         boardView = findViewById(R.id.board_view);
-        moveSoundPlayer = new MoveSoundPlayer(this);
         boardView.setOnMovePlayedListener(moveSoundPlayer::play);
         blackInfoView = findViewById(R.id.black_info_view);
         whiteInfoView = findViewById(R.id.white_info_view);

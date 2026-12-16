@@ -10,8 +10,10 @@ import org.androshogi.R;
 final class MoveSoundPlayer {
     private final SoundPool soundPool;
     private final int soundId;
-    private volatile boolean loaded;
-    private volatile boolean released;
+    // Constructed on the main looper, which also receives the SoundPool callback.
+    private boolean loaded;
+    private boolean pending;
+    private boolean released;
 
     MoveSoundPlayer(Context context) {
         AudioAttributes attributes = new AudioAttributes.Builder()
@@ -23,21 +25,34 @@ final class MoveSoundPlayer {
                 .setAudioAttributes(attributes)
                 .build();
         soundPool.setOnLoadCompleteListener((pool, sampleId, status) -> {
-            if (status == 0 && !released) loaded = true;
+            if (released || status != 0) return;
+            loaded = true;
+            if (pending) {
+                pending = false;
+                play();
+            } else {
+                // Prime the first playback at zero volume. A move takes priority
+                // over this stream even if it arrives during warm-up.
+                pool.play(sampleId, 0f, 0f, 0, 0, 1f);
+            }
         });
         soundId = soundPool.load(context.getApplicationContext(), R.raw.koma_sound, 1);
     }
 
     void play() {
-        if (loaded && !released && soundId != 0) {
-            soundPool.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f);
+        if (released || soundId == 0) return;
+        if (!loaded) {
+            pending = true;
+            return;
         }
+        soundPool.play(soundId, 1f, 1f, 1, 0, 1f);
     }
 
     void release() {
         if (released) return;
         released = true;
-        loaded = false;
+        pending = false;
+        soundPool.setOnLoadCompleteListener(null);
         soundPool.release();
     }
 }
