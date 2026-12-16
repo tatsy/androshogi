@@ -100,9 +100,10 @@ final class VariationDialog {
         });
     }
 
-    void show() {
+    void show(int selected) {
         dialog.show();
-        load(lines.isEmpty() ? java.util.Collections.emptyList() : lines.get(0));
+        load(lines.isEmpty() ? java.util.Collections.emptyList() : lines.get(Math.max(0, selected)));
+        if (selected >= 0 && !board.getRecord().isAtEnd()) board.forwardBoard();
     }
 
     void close() { dialog.dismiss(); }

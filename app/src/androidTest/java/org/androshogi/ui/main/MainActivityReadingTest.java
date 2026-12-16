@@ -1,12 +1,18 @@
 package org.androshogi.ui.main;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.os.SystemClock;
+import android.text.Layout;
+import android.view.MotionEvent;
 import android.widget.ScrollView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -37,6 +43,55 @@ public class MainActivityReadingTest {
     private static final String KIF = "手合割：平手\n先手：B\n後手：W\n"
             + "手数----指手---------消費時間--\n1 ７六歩(77)\n2 ３四歩(33)\n";
 
+    @Test public void tapOnSecondStoredCandidateKeepsItsLineAcrossAnEngineUpdate() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.parseShogiData(KIF);
+                List<EngineInfo> infos = candidates(120);
+                infos.set(1, EngineInfo.parse("info depth 12 multipv 2 score cp 80 pv 6g6f 8c8d"));
+                showCandidates(activity, infos);
+            });
+            onView(withId(R.id.engine_view)).check(matches(isDisplayed()));
+            scenario.onActivity(activity -> {
+                EngineView view = activity.findViewById(R.id.engine_view);
+                Layout layout = view.getLayout();
+                int offset = view.getText().toString().indexOf("６六歩");
+                assertTrue(offset > 0);
+                int line = layout.getLineForOffset(offset);
+                float x = view.getTotalPaddingLeft() + layout.getPrimaryHorizontal(offset);
+                float y = view.getTotalPaddingTop() + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f;
+                touch(view, MotionEvent.ACTION_DOWN, x, y);
+                touch(view, MotionEvent.ACTION_CANCEL, x, y);
+                touch(view, MotionEvent.ACTION_UP, x, y);
+                touch(view, MotionEvent.ACTION_DOWN, x, y);
+                Board board = new Board(((BoardView) activity.findViewById(R.id.board_view)).getSFEN());
+                try {
+                    view.onEngineUpdated(board, candidates(240));
+                } finally {
+                    board.cleanup();
+                }
+                touch(view, MotionEvent.ACTION_UP, x, y);
+            });
+            onView(withText("1 / 2 手　６六歩")).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withText("閉じる")).inRoot(isDialog()).perform(click());
+            scenario.onActivity(activity -> {
+                BoardView board = activity.findViewById(R.id.board_view);
+                assertEquals(2, board.getRecord().currentPly());
+                assertEquals(2, board.getRecord().length());
+            });
+        }
+    }
+
+    private static void touch(EngineView view, int action, float x, float y) {
+        long now = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
+        try {
+            view.dispatchTouchEvent(event);
+        } finally {
+            event.recycle();
+        }
+    }
+
     @Test
     public void storedReadingFollowsTheDisplayedPosition() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
@@ -44,7 +99,7 @@ public class MainActivityReadingTest {
                 activity.parseShogiData(KIF);
                 assertEquals(4, tabs(activity).getChildCount());
                 assertEquals(R.id.tab_reading, tabs(activity).getCheckedButtonId());
-                showCandidates(activity, 120);
+                showCandidates(activity, candidates(120));
                 EngineView reading = activity.findViewById(R.id.engine_view);
                 BoardView board = activity.findViewById(R.id.board_view);
                 String stored = reading.getText().toString();
@@ -63,7 +118,7 @@ public class MainActivityReadingTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 activity.parseShogiData(KIF);
-                showCandidates(activity, 120);
+                showCandidates(activity, candidates(120));
                 // Force a small viewport so this also exercises scrolling on large emulators.
                 ScrollView scroll = activity.findViewById(R.id.reading_scroll);
                 scroll.getLayoutParams().height = 60;
@@ -135,13 +190,13 @@ public class MainActivityReadingTest {
         return activity.findViewById(R.id.info_tabs);
     }
 
-    private static void showCandidates(MainActivity activity, int score) {
+    private static void showCandidates(MainActivity activity, List<EngineInfo> infos) {
         try {
             Field field = MainActivity.class.getDeclaredField("game");
             field.setAccessible(true);
             GameSession game = (GameSession) field.get(activity);
             BoardView board = activity.findViewById(R.id.board_view);
-            game.analysis().put(2, PositionAnalysis.from(board.getSFEN(), candidates(score), "2g2f"));
+            game.analysis().put(2, PositionAnalysis.from(board.getSFEN(), infos, "2g2f"));
             board.seekTo(2);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);

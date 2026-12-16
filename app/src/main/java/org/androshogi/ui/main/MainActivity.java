@@ -281,6 +281,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         engineView = findViewById(R.id.engine_view);
+        engineView.setCandidateListener(this::openVariation);
         readingScroll = findViewById(R.id.reading_scroll);
         commentPanel = findViewById(R.id.comment_panel);
         commentView = findViewById(R.id.comment_view);
@@ -774,10 +775,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void openVariation(List<List<String>> lines) {
+        openVariation(lines, -1);
+    }
+
+    private void openVariation(List<List<String>> lines, int selected) {
         if (variation != null || initialGameLoadPending || !requireIdleNavigation()) return;
         if (engine.isSearching()) {
-            Toast.makeText(this, R.string.engine_busy, Toast.LENGTH_SHORT).show();
-            return;
+            if (selected < 0) {
+                Toast.makeText(this, R.string.engine_busy, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            engine.stopSearch();
         }
         GameRecord source = game.record();
         long origin = source.currentNodeId();
@@ -790,7 +798,7 @@ public class MainActivity extends AppCompatActivity {
                     showRecord();
                     saveGame();
                 }, () -> variation = null);
-        variation.show();
+        variation.show(selected);
     }
 
     private void showMistakes() {
@@ -1153,7 +1161,8 @@ public class MainActivity extends AppCompatActivity {
         showEvaluation(result);
         if (result != null) {
             // Make clear that this is a finished search, not the engine thinking.
-            engineView.setText(getString(R.string.analysis_stored_marker) + "\n" + engineView.getText());
+            engineView.setText(android.text.TextUtils.concat(
+                    getString(R.string.analysis_stored_marker), "\n", engineView.getText()));
         }
     }
 

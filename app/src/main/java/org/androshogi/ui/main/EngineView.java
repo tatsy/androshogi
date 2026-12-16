@@ -1,5 +1,6 @@
 package org.androshogi.ui.main;
 
+import org.androshogi.R;
 import org.androshogi.shogi.Board;
 import org.androshogi.shogi.Move;
 import org.androshogi.shogi.Shogi;
@@ -10,10 +11,23 @@ import org.androshogi.engine.EngineUpdateListener;
 import org.androshogi.kifu.MoveNotation;
 
 import android.content.Context;
+import android.text.Selection;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
+import android.text.TextPaint;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.UnderlineSpan;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.AppCompatTextView;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -39,6 +53,52 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
         super(context);
     }
 
+    interface CandidateListener {
+        void open(List<List<String>> lines, int selected);
+    }
+
+    private CandidateListener candidateListener;
+
+    void setCandidateListener(CandidateListener listener) {
+        candidateListener = listener;
+        setMovementMethod(new CandidateMovement());
+    }
+
+    // Keep the line under the finger even when the next engine update changes the ranking.
+    private static final class CandidateMovement extends LinkMovementMethod {
+        private ClickableSpan pressed;
+        private float x, y;
+
+        @Override public boolean onTouchEvent(TextView view, Spannable text, MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                x = event.getX();
+                y = event.getY();
+                super.onTouchEvent(view, text, event);
+                int start = Selection.getSelectionStart(text);
+                int end = Selection.getSelectionEnd(text);
+                pressed = null;
+                if (start >= 0 && end > start) {
+                    ClickableSpan[] links = text.getSpans(start, end, ClickableSpan.class);
+                    if (links.length == 1) pressed = links[0];
+                }
+            } else if (pressed != null) {
+                if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN
+                        || Math.hypot(event.getX() - x, event.getY() - y)
+                        > ViewConfiguration.get(view.getContext()).getScaledTouchSlop()) {
+                    pressed = null;
+                    Selection.removeSelection(text);
+                } else if (action == MotionEvent.ACTION_UP) {
+                    ClickableSpan link = pressed;
+                    pressed = null;
+                    Selection.removeSelection(text);
+                    link.onClick(view);
+                }
+            }
+            return true;
+        }
+    }
+
     public void setScoreFromBlack(boolean fromBlack) {
         this.scoreFromBlack = fromBlack;
     }
@@ -46,6 +106,9 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
     /** Sets the move that led to the position on screen, or {@link Shogi#MOVE_NONE}. */
     public void setPreviousMove(int move) {
         this.previousMove = move;
+        if (getMovementMethod() instanceof CandidateMovement movement) {
+            movement.pressed = null;
+        }
     }
 
     @Override
@@ -56,16 +119,39 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
             return;
         }
 
-        StringBuilder msg = new StringBuilder();
+        SpannableStringBuilder msg = new SpannableStringBuilder();
         appendSearchStatistics(msg, infos.get(0));
+        List<List<String>> lines = new ArrayList<>();
         for (EngineInfo info : infos) {
-            appendCandidate(msg, board, info);
+            int start = msg.length();
+            msg.append(String.valueOf(info.multipv())).append(": ");
+            appendScore(msg, board, info);
+            msg.append("　");
+            int first = msg.length();
+            int end = appendVariation(msg, board, info);
+            if (candidateListener != null && end > first) {
+                int selected = lines.size();
+                lines.add(info.pv());
+                int flags = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE;
+                msg.setSpan(new ClickableSpan() {
+                    @Override public void onClick(View view) {
+                        candidateListener.open(lines, selected);
+                    }
+                    @Override public void updateDrawState(TextPaint paint) {
+                        // Only the first move is highlighted. The entire line is tappable.
+                    }
+                }, start, msg.length(), flags);
+                msg.setSpan(new ForegroundColorSpan(getContext().getColor(R.color.accent_on_surface)),
+                        first, end, flags);
+                msg.setSpan(new UnderlineSpan(), first, end, flags);
+            }
+            msg.append("\n");
         }
-        setText(msg.toString());
+        setText(msg);
     }
 
     /** Appends only the statistics the engine actually reported. */
-    private void appendSearchStatistics(StringBuilder msg, EngineInfo info) {
+    private void appendSearchStatistics(SpannableStringBuilder msg, EngineInfo info) {
         if (info.depth() != EngineInfo.NO_VALUE) {
             if (info.seldepth() != EngineInfo.NO_VALUE) {
                 msg.append(String.format(Locale.JAPANESE, "深さ: %d/%d",
@@ -85,15 +171,7 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
         msg.append("\n");
     }
 
-    private void appendCandidate(StringBuilder msg, Board board, EngineInfo info) {
-        msg.append(info.multipv()).append(": ");
-        appendScore(msg, board, info);
-        msg.append("　");
-        appendVariation(msg, board, info);
-        msg.append("\n");
-    }
-
-    private void appendScore(StringBuilder msg, Board board, EngineInfo info) {
+    private void appendScore(SpannableStringBuilder msg, Board board, EngineInfo info) {
         if (!info.hasScore()) {
             return;
         }
@@ -110,7 +188,8 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
         }
     }
 
-    private void appendVariation(StringBuilder msg, Board board, EngineInfo info) {
+    private int appendVariation(SpannableStringBuilder msg, Board board, EngineInfo info) {
+        int firstEnd = msg.length();
         List<String> pv = info.pv();
         Board copyBoard = board.copy();
         try {
@@ -124,6 +203,7 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
                 }
                 msg.append(copyBoard.turn() == Shogi.BLACK ? "☗" : "☖");
                 msg.append(MoveNotation.describe(copyBoard, moveCode, previous));
+                if (i == 0) firstEnd = msg.length();
                 msg.append(" ");
                 copyBoard.push(moveCode);
                 previous = moveCode;
@@ -132,5 +212,6 @@ public class EngineView extends AppCompatTextView implements EngineUpdateListene
             // Release the native position right away instead of waiting for GC.
             copyBoard.cleanup();
         }
+        return firstEnd;
     }
 }
