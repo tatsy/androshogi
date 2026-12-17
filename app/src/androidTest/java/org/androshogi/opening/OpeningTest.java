@@ -32,11 +32,13 @@ public class OpeningTest {
     @Test public void bishopExchangeAndRookMoveCanOccurInEitherOrder() {
         GameRecord first = route("7g7f", "3c3d", "8h2b+", "3a2b", "2h6h");
         assertEquals("角換わり", Opening.classify(first, 4).label());
-        assertEquals("先手角交換四間飛車", Opening.classify(first, 5).label());
+        assertEquals("先手角交換振り飛車", Opening.classify(first, 5).label());
         GameRecord second = route("7g7f", "3c3d", "2g2f", "8b3b", "8h2b+", "3a2b");
         assertEquals("後手三間飛車", Opening.classify(second, 4).label());
-        assertEquals("後手角交換三間飛車", Opening.classify(second, 6).label());
-        assertTrue(Opening.classify(second, 6).details().contains("後手　角交換三間飛車（5手目）"));
+        assertEquals("後手角交換振り飛車", Opening.classify(second, 6).label());
+        assertTrue(Opening.classify(second, 6).details().contains("後手　角交換振り飛車（5手目）"));
+        GameRecord both = route("7g7f", "3c3d", "8h2b+", "3a2b", "2h6h", "8b5b");
+        assertEquals("角交換振り飛車", Opening.classify(both, 6).label());
     }
 
     @Test public void developmentIncludesMillenniumAndIgnoresRangingPlayersBishop() {

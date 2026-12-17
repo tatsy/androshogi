@@ -143,13 +143,14 @@ public final class Opening {
     private boolean ranging(int side) { return styles[side].endsWith("飛車"); }
 
     private String styleName(int side) {
-        return bishopExchangePly != 0 && ranging(side) ? "角交換" + styles[side] : styles[side];
+        return bishopExchangePly != 0 && ranging(side) ? "角交換振り飛車" : styles[side];
     }
 
     public String label() {
         String name;
         if (!common.isEmpty() && !ranging(0) && !ranging(1)) name = common;
         else if (styles[0].isEmpty() && styles[1].isEmpty()) return "";
+        else if (bishopExchangePly != 0 && ranging(0) && ranging(1)) name = styleName(0);
         else if (styles[0].equals(styles[1])) name = "相" + styleName(0);
         else if (styles[0].isEmpty()) name = "後手" + styleName(1);
         else if (styles[1].isEmpty()) name = "先手" + styleName(0);
