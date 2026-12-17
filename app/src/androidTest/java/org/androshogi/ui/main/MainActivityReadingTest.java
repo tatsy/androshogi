@@ -104,6 +104,7 @@ public class MainActivityReadingTest {
                 }
                 touch(view, MotionEvent.ACTION_UP, x, y);
             });
+            onView(withText("読み筋の確認")).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withText("1 / 2 手　６六歩")).inRoot(isDialog()).check(matches(isDisplayed()));
             onView(withId(R.id.variation_board)).inRoot(isDialog()).check((view, missing) -> {
                 if (missing != null) throw missing;

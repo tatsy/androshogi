@@ -29,7 +29,7 @@
         <item
             android:id="@+id/auto_analyze"
             android:title="@string/auto_analyze"/>
-        <item android:id="@+id/variation_board" android:title="継ぎ盤・読み筋再生" />
+        <item android:id="@+id/variation_board" android:title="@string/reading_preview_title" />
         <item android:id="@+id/mistakes" android:title="@string/mistakes_title" />
         <item android:id="@+id/book" android:title="@string/show_book" />
     </group>

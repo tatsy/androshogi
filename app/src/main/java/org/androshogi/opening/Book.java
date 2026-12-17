@@ -161,7 +161,7 @@ public final class Book implements AutoCloseable {
             }
             result.summary = Opening.classify(record, record.currentPly()).details()
                     + (departure.isEmpty() ? "" : "\n" + departure)
-                    + (result.lines.isEmpty() ? "\nこの局面の登録手はありません" : "\n候補を選ぶと継ぎ盤で再生できます");
+                    + (result.lines.isEmpty() ? "\nこの局面の登録手はありません" : "\n候補を選ぶと「読み筋の確認」で再生できます");
             return result;
         } finally { board.cleanup(); }
     }

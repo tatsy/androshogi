@@ -68,7 +68,7 @@ final class VariationDialog {
         search.setOnClickListener(v -> search());
         reading = panel.findViewById(R.id.variation_reading);
         reading.setScoreFromBlack(AppSettings.scoreFromBlack(context));
-        dialog = builder.setTitle("継ぎ盤").setView(panel)
+        dialog = builder.setTitle(R.string.reading_preview_title).setView(panel)
                 .setPositiveButton("分岐に追加", (d,w) -> {
                     GameRecord temp = board.getRecord();
                     commit.accept(new ArrayList<>(temp.moves().subList(0, temp.currentPly())));
