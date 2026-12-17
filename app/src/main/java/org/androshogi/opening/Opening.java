@@ -9,6 +9,9 @@ import org.androshogi.shogi.Shogi;
 /** Selected route only. Coordinates below are file/rank pairs relative to the owner. */
 public final class Opening {
     private static final int RANGING_LIMIT = 32;
+    private static final int SILVER_LIMIT = 40;
+    private final int[] rightSilver = {Shogi.Square.I3.ordinal(), Shogi.Square.A7.ordinal()};
+    private final String[] silverPlans = {"", ""};
     private final boolean[] bishopAdvanced = new boolean[2];
     private int bishopExchangePly;
     private String strategy = "";
@@ -62,6 +65,7 @@ public final class Opening {
         int rank = dest % 9 + 1;
         if (side == 1) { file = 10 - file; rank = 10 - rank; }
         int piece = Move.piece(move);
+        if (!partial && ply <= SILVER_LIMIT) observeSilver(side, move, file, rank);
         if (piece == 6 && target == 1 && file == 2 && rank == 4 && ply <= 28) {
             exchanged[side] = true;
             if (exchanged[1 - side] && common.isEmpty()) setCommon("相掛かり", ply);
@@ -75,6 +79,24 @@ public final class Opening {
                 bishopExchangePly = ply;
                 if (!exchanged[0] && !exchanged[1] && common.isEmpty()) setCommon("角換わり", ply);
             }
+        }
+    }
+
+    // Follow the original right silver, ignoring drops and later retreats.
+    private void observeSilver(int side, int move, int file, int rank) {
+        int dest = Move.dest(move);
+        if (dest == rightSilver[1 - side]) rightSilver[1 - side] = -1;
+        if (Move.source(move) != rightSilver[side]) return;
+        rightSilver[side] = Move.isProm(move) ? -1 : dest;
+        int fromRank = Move.source(move) % 9 + 1;
+        if (side == 1) fromRank = 10 - fromRank;
+        if (rank >= fromRank || !silverPlans[side].isEmpty()) return;
+
+        int square = file * 10 + rank;
+        if (square == 27) silverPlans[side] = "棒銀";
+        else if ("角換わり".equals(common)) {
+            if (square == 56) silverPlans[side] = "腰掛け銀";
+            if (square == 46) silverPlans[side] = "早繰り銀";
         }
     }
 
@@ -123,10 +145,13 @@ public final class Opening {
             castle = "穴熊" + complete(at(p,side,k == 99 ? 88 : 28) == 4
                     && at(p,side,k == 99 ? 79 : 39) == 5);
         } else if (k == 28 && at(p,side,27) == 4) {
+            if ("棒銀".equals(silverPlans[side])) silverPlans[side] = "";
             castle = "銀冠" + complete(at(p,side,38) == 5 && at(p,side,47) == 5);
         } else if (k == 28 && at(p,side,38) == 4) {
             castle = at(p,side,47) == 5 ? "高美濃" + complete(at(p,side,37) == 3)
                     : "美濃" + complete(at(p,side,49) == 5 && at(p,side,58) == 5);
+        } else if (k == 88 && at(p,side,78) == 4) {
+            castle = "左美濃" + complete(at(p,side,69) == 5 && at(p,side,58) == 5);
         } else if (yagura) {
             boolean full = at(p,side,78) == 5;
             castle = (full ? "矢倉" : "片矢倉") + complete(full ? k == 88 : k == 78);
@@ -146,22 +171,38 @@ public final class Opening {
         return bishopExchangePly != 0 && ranging(side) ? "角交換振り飛車" : styles[side];
     }
 
+    private String silverPlan(int side) {
+        if (ranging(0) || ranging(1) || !"角換わり".equals(common)) {
+            return "棒銀".equals(silverPlans[side]) ? "棒銀" : "";
+        }
+        return silverPlans[side];
+    }
+
+    private static String pairedLabel(String black, String white) {
+        if (black.isEmpty()) return white.isEmpty() ? "" : "後手" + white;
+        if (white.isEmpty()) return "先手" + black;
+        if (black.equals(white)) return "相" + black;
+        return "先手" + black + "／後手" + white;
+    }
+
     public String label() {
         String name;
         if (!common.isEmpty() && !ranging(0) && !ranging(1)) name = common;
-        else if (styles[0].isEmpty() && styles[1].isEmpty()) return "";
         else if (bishopExchangePly != 0 && ranging(0) && ranging(1)) name = styleName(0);
-        else if (styles[0].equals(styles[1])) name = "相" + styleName(0);
-        else if (styles[0].isEmpty()) name = "後手" + styleName(1);
-        else if (styles[1].isEmpty()) name = "先手" + styleName(0);
-        else name = "先手" + styleName(0) + "／後手" + styleName(1);
+        else name = pairedLabel(styleName(0), styleName(1));
+        String silver = pairedLabel(silverPlan(0), silverPlan(1));
+        if (name.isEmpty()) return silver;
+        if (!silver.isEmpty()) name += "（" + silver + "）";
         if (!strategy.isEmpty()) name += (ranging(0) ? "（後手" : "（先手") + strategy + "）";
         return name + (partial ? "（途中局面からの推定）" : "");
     }
 
     public String details() {
-        StringBuilder text = new StringBuilder(label().isEmpty() ? "戦型を判定できません" : label());
-        if (!common.isEmpty() && !ranging(0) && !ranging(1)) text.append("　").append(commonPly).append("手目");
+        String name = label();
+        StringBuilder text = new StringBuilder(name.isEmpty() ? "戦型を判定できません" : name);
+        if (!common.isEmpty() && !ranging(0) && !ranging(1)) {
+            text.append(name.equals(common) ? "　" : "\n" + common + "成立　").append(commonPly).append("手目");
+        }
         for (int side = 0; side < 2; side++) {
             if (styles[side].isEmpty() && castles[side].isEmpty()) continue;
             text.append(side == 0 ? "\n先手　" : "\n後手　");

@@ -71,9 +71,11 @@ public class OpeningTest {
                 "9g9f", "1c1d", "1g1f", "9c9d", "6g6f", "5b6c", "4g5f", "5d4c", "6h7i", "3b4b",
                 "7i8h", "4a3b", "4f4e", "4d4e", "5f4e", "P*4d", "4e5f", "6c5d", "B*6c", "B*9b",
                 "9f9e", "9d9e", "9i9e", "P*9c", "9e9c+", "8a9c", "P*9d", "9b8a", "6c8a+", "8b8a");
-        for (int ply : new int[]{10, 38, 40, 60}) {
+        assertEquals("角換わり", Opening.classify(r, 10).label());
+        assertEquals("角換わり（後手腰掛け銀）", Opening.classify(r, 36).label());
+        for (int ply : new int[]{37, 38, 40, 60}) {
             Opening result = Opening.classify(r, ply);
-            assertEquals("角換わり", result.label());
+            assertEquals("角換わり（相腰掛け銀）", result.label());
             assertFalse(result.details(), result.details().contains("雁木"));
         }
     }
@@ -83,8 +85,47 @@ public class OpeningTest {
                 "6g6f", "4c4d", "4g4f", "6c6d", "3i4h", "7a6b", "4h4g", "6b6c",
                 "4g5f", "6c5d", "5f6g", "5d4c");
         Opening result = Opening.classify(r, r.length());
-        assertEquals("角換わり", result.label());
+        assertEquals("角換わり（相腰掛け銀）", result.label());
         assertFalse(result.details(), result.details().contains("雁木"));
+    }
+
+    @Test public void silverPlansAreIndependentAndRequireTheRightOpening() {
+        GameRecord mixed = route("7g7f","3c3d","8h2b+","3a2b","3g3f","6c6d",
+                "3i3h","7a6b","3h3g","6b6c","3g4f","6c5d");
+        assertEquals("角換わり（先手早繰り銀／後手腰掛け銀）", Opening.classify(mixed, 12).label());
+        GameRecord quiet = route("3g3f","6c6d","3i3h","7a6b","3h3g","6b6c","3g4f","6c5d");
+        assertEquals("", Opening.classify(quiet, 8).label());
+        GameRecord left = route("7g7f","3c3d","8h2b+","3a2b","6g6f","9c9d",
+                "7i6h","1c1d","6h6g","8c8d","6g5f");
+        assertEquals("角換わり", Opening.classify(left, 11).label());
+    }
+
+    @Test public void climbingSilverWorksWithAndWithoutBishopExchange() {
+        GameRecord both = route("2g2f","8c8d","3i3h","7a7b","3h2g","7b8c");
+        assertEquals("先手棒銀", Opening.classify(both, 5).label());
+        assertEquals("相棒銀", Opening.classify(both, 6).label());
+        GameRecord exchange = route("7g7f","3c3d","8h2b+","3a2b","2g2f","8c8d",
+                "3i3h","7a7b","2f2e","7b8c");
+        assertEquals("角換わり（後手棒銀）", Opening.classify(exchange, 10).label());
+    }
+
+    @Test public void silverCrownIsNotAClimbingSilverAttack() {
+        GameRecord r = route("7g7f","3c3d","6g6f","8c8d","2h6h","8d8e",
+                "5i4h","1c1d","4h3h","9c9d","3h2h","6c6d","3i3h","7c7d",
+                "2g2f","5c5d","3h2g");
+        Opening opening = Opening.classify(r, r.length());
+        assertEquals("先手四間飛車", opening.label());
+        assertTrue(opening.details().contains("銀冠"));
+    }
+
+    @Test public void leftMinoIsMirroredAndDistinguishesIncompleteCastle() {
+        GameRecord r = route("7g7f","3c3d","8h2b+","3a2b","5i6h","2b3a",
+                "6h7h","5a4b","7h8h","4b3b","7i7h","3b2b","4i5h","3a3b","9g9f","6a5b");
+        assertTrue(Opening.classify(r, 11).details().contains("先手　囲い　左美濃（組みかけ）"));
+        String details = Opening.classify(r, 16).details();
+        assertTrue(details, details.contains("先手　囲い　左美濃"));
+        assertTrue(details, details.contains("後手　囲い　左美濃"));
+        assertFalse(details, details.contains("組みかけ"));
     }
 
     @Test public void leftSilversStillClassifyAsGangi() {
