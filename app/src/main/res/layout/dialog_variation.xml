@@ -1,0 +1,80 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp">
+
+        <TextView
+            android:id="@+id/variation_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="14dp"
+            android:paddingBottom="6dp"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <org.androshogi.ui.main.BoardView
+            android:id="@+id/variation_board"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_reset"
+                style="@style/VariationButton"
+                android:text="リセット"
+                app:icon="@drawable/ic_reset" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_back"
+                style="@style/VariationButton"
+                android:text="戻る"
+                app:icon="@drawable/ic_arrow_circle_left" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_forward"
+                style="@style/VariationButton"
+                android:text="@string/forward_text"
+                app:icon="@drawable/ic_arrow_circle_right" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_play"
+                style="@style/VariationButton"
+                android:text="再生"
+                app:icon="@drawable/ic_play" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_candidates"
+                style="@style/VariationTool"
+                android:text="候補切替"
+                app:icon="@drawable/ic_swap_horiz" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/variation_search"
+                style="@style/VariationTool"
+                android:text="検討"
+                app:icon="@drawable/ic_auto_awesome" />
+        </LinearLayout>
+
+        <org.androshogi.ui.main.EngineView
+            android:id="@+id/variation_reading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

@@ -95,6 +95,8 @@ public class BoardView extends View implements EngineUpdateListener {
     }
 
     private void init() {
+        setBackgroundResource(R.color.board_background);
+
         // Game states
         board = new Board();
         pieces = new Piece[BOARD_SIZE][BOARD_SIZE];
@@ -154,19 +156,11 @@ public class BoardView extends View implements EngineUpdateListener {
             canvas.rotate(180, getWidth() * 0.5f, getHeight() * 0.5f);
         }
 
-        // 背景：白番の持ち駒
-        fillPaint.setColor(getResources().getColor(R.color.board_background, getContext().getTheme()));
-        canvas.drawRect(whiteHandRect, fillPaint);
-
         // 将棋盤の木目
         BitmapDrawable background = (BitmapDrawable) AppCompatResources.getDrawable(getContext(), R.drawable.wood);
         assert background != null;
         background.setBounds(0, whiteHandRect.bottom, getWidth(), blackHandRect.top);
         background.draw(canvas);
-
-        // 背景：黒番の持ち駒
-        fillPaint.setColor(getResources().getColor(R.color.board_background, getContext().getTheme()));
-        canvas.drawRect(blackHandRect, fillPaint);
 
         // 将棋盤の枠
         strokePaint.setColor(Color.BLACK);

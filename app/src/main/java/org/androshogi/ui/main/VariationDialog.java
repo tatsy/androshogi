@@ -1,7 +1,12 @@
 package org.androshogi.ui.main;
 
 import android.content.Context;
-import android.widget.*;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.TextView;
+import android.widget.Toast;
+import com.google.android.material.button.MaterialButton;
+import org.androshogi.R;
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.androshogi.engine.EngineInfo;
@@ -25,8 +30,8 @@ final class VariationDialog {
     private final EngineView reading;
     private final EngineSession engine;
     private final AlertDialog dialog;
-    private final Button play;
-    private final Button search;
+    private final MaterialButton play;
+    private final MaterialButton search;
     private boolean playing;
     private boolean searching;
     private boolean closed;
@@ -40,23 +45,16 @@ final class VariationDialog {
         this.start = start;
         this.lines = lines;
         this.engine = engine;
-        LinearLayout panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroll = new ScrollView(context);
-        scroll.addView(panel);
-        int pad = (int)(10 * context.getResources().getDisplayMetrics().density);
-        panel.setPadding(pad, 0, pad, pad);
-        status = new TextView(context);
-        panel.addView(status);
-        board = new BoardView(context);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+        View panel = LayoutInflater.from(context).inflate(R.layout.dialog_variation, null);
+        status = panel.findViewById(R.id.variation_status);
+        board = panel.findViewById(R.id.variation_board);
         if (flipped) board.flipUpsideDown();
-        panel.addView(board);
-        LinearLayout bar = new LinearLayout(context);
-        panel.addView(bar);
-        add(bar, "リセット", () -> load(java.util.Collections.emptyList()));
-        add(bar, "戻る", () -> { pause(); board.backwardBoard(); });
-        add(bar, "進む", () -> { pause(); board.forwardBoard(); });
-        play = add(bar, "再生", () -> {
+        panel.findViewById(R.id.variation_reset).setOnClickListener(v -> load(java.util.Collections.emptyList()));
+        panel.findViewById(R.id.variation_back).setOnClickListener(v -> { pause(); board.backwardBoard(); });
+        panel.findViewById(R.id.variation_forward).setOnClickListener(v -> { pause(); board.forwardBoard(); });
+        play = panel.findViewById(R.id.variation_play);
+        play.setOnClickListener(v -> {
             if (playing) pause();
             else {
                 if (board.getRecord().isAtEnd()) board.setStartBoard();
@@ -65,15 +63,12 @@ final class VariationDialog {
                 advance();
             }
         });
-        LinearLayout tools = new LinearLayout(context);
-        panel.addView(tools);
-        add(tools, "候補切替", this::choose);
-        search = add(tools, "検討", this::search);
-        reading = new EngineView(context);
+        panel.findViewById(R.id.variation_candidates).setOnClickListener(v -> choose());
+        search = panel.findViewById(R.id.variation_search);
+        search.setOnClickListener(v -> search());
+        reading = panel.findViewById(R.id.variation_reading);
         reading.setScoreFromBlack(AppSettings.scoreFromBlack(context));
-        panel.addView(reading);
-        dialog = new MaterialAlertDialogBuilder(context)
-                .setTitle("継ぎ盤").setView(scroll)
+        dialog = builder.setTitle("継ぎ盤").setView(panel)
                 .setPositiveButton("分岐に追加", (d,w) -> {
                     GameRecord temp = board.getRecord();
                     commit.accept(new ArrayList<>(temp.moves().subList(0, temp.currentPly())));
@@ -91,6 +86,7 @@ final class VariationDialog {
             @Override public void onPositionChanged() {
                 cancelSearch();
                 reading.setText("");
+                reading.setVisibility(View.GONE);
                 GameRecord r = board.getRecord();
                 status.setText(r.currentPly() + " / " + r.length() + " 手　"
                         + (r.isAtStart() ? "開始局面" : new Move(r.lastMove()).toString()));
@@ -133,17 +129,9 @@ final class VariationDialog {
                 .setItems(titles, (d,i) -> load(lines.get(i))).show();
     }
 
-    private Button add(LinearLayout bar, String label, Runnable action) {
-        Button button = new Button(context);
-        button.setText(label);
-        button.setPadding(0, 0, 0, 0);
-        button.setOnClickListener(v -> action.run());
-        bar.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
-        return button;
-    }
-
     private void playLabel() {
         play.setText(playing ? "停止" : "再生");
+        play.setIconResource(playing ? R.drawable.ic_stop : R.drawable.ic_play);
         board.setInputLocked(playing);
     }
 
@@ -160,11 +148,16 @@ final class VariationDialog {
         else board.postDelayed(tick, 950);
     }
 
+    private void searchLabel() {
+        search.setText(searching ? "停止" : "検討");
+        search.setIconResource(searching ? R.drawable.ic_stop : R.drawable.ic_auto_awesome);
+    }
+
     private void cancelSearch() {
         generation++;
         if (searching) engine.stopSearch();
         searching = false;
-        search.setText("検討");
+        searchLabel();
     }
 
     private void search() {
@@ -175,7 +168,7 @@ final class VariationDialog {
         searching = engine.startSearch(sfen, AppSettings.thinkTimeMs(context), result -> {
             if (closed || token != generation) return;
             searching = false;
-            search.setText("検討");
+            searchLabel();
             if (result != null && result.completedNormally() && sfen.equals(result.sfen)) {
                 update(result.infos);
                 if (board.getRecord().isAtStart()) {
@@ -184,8 +177,8 @@ final class VariationDialog {
                 }
             }
         });
-        if (searching) search.setText("停止");
-        else Toast.makeText(context, "エンジンの準備と評価関数を確認してください", Toast.LENGTH_SHORT).show();
+        searchLabel();
+        if (!searching) Toast.makeText(context, "エンジンの準備と評価関数を確認してください", Toast.LENGTH_SHORT).show();
     }
 
     void update(List<EngineInfo> infos) {
@@ -195,6 +188,7 @@ final class VariationDialog {
             board.onEngineUpdated(position, infos);
             reading.setPreviousMove(board.getRecord().lastMove());
             reading.onEngineUpdated(position, infos);
+            reading.setVisibility(reading.length() == 0 ? View.GONE : View.VISIBLE);
         } finally {
             position.cleanup();
         }

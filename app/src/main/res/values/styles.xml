@@ -76,4 +76,29 @@
         <item name="android:textAlignment">viewEnd</item>
         <item name="android:fontFeatureSettings">tnum</item>
     </style>
+
+    <style name="VariationButton" parent="IconButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_margin">2dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">2dp</item>
+    </style>
+
+    <style name="VariationTool" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">2dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/accent_on_surface</item>
+        <item name="iconTint">@color/accent_on_surface</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="cornerRadius">8dp</item>
+    </style>
 </resources>

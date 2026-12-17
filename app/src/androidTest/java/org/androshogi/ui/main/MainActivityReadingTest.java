@@ -2,6 +2,7 @@ package org.androshogi.ui.main;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -10,6 +11,8 @@ import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.SystemClock;
 import android.text.Layout;
 import android.view.MotionEvent;
@@ -102,6 +105,26 @@ public class MainActivityReadingTest {
                 touch(view, MotionEvent.ACTION_UP, x, y);
             });
             onView(withText("1 / 2 手　６六歩")).inRoot(isDialog()).check(matches(isDisplayed()));
+            onView(withId(R.id.variation_board)).inRoot(isDialog()).check((view, missing) -> {
+                if (missing != null) throw missing;
+                int w = view.getWidth(), h = view.getHeight();
+                Bitmap image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                try {
+                    view.draw(new Canvas(image));
+                    int background = view.getContext().getColor(R.color.board_background);
+                    // Sample inside the outer frame but beyond the nine playable columns.
+                    for (int x : new int[]{w / 50, w - w / 50}) {
+                        assertEquals(background, image.getPixel(x, w / 20));
+                        assertEquals(background, image.getPixel(x, h - w / 20));
+                    }
+                } finally {
+                    image.recycle();
+                }
+            });
+            onView(withId(R.id.variation_forward)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.variation_status)).inRoot(isDialog()).check(matches(withText("2 / 2 手　８四歩")));
+            onView(withId(R.id.variation_back)).inRoot(isDialog()).perform(scrollTo(), click());
+            onView(withId(R.id.variation_status)).inRoot(isDialog()).check(matches(withText("1 / 2 手　６六歩")));
             onView(withText("閉じる")).inRoot(isDialog()).perform(click());
             scenario.onActivity(activity -> {
                 BoardView board = activity.findViewById(R.id.board_view);
