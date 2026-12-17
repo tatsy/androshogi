@@ -8,6 +8,10 @@ import org.androshogi.shogi.Shogi;
 
 /** Selected route only. Coordinates below are file/rank pairs relative to the owner. */
 public final class Opening {
+    private static final int RANGING_LIMIT = 32;
+    private final boolean[] bishopAdvanced = new boolean[2];
+    private int bishopExchangePly;
+    private String strategy = "";
     private final String[] styles = {"", ""};
     private final String[] castles = {"", ""};
     private final int[] established = {-1, -1};
@@ -26,6 +30,7 @@ public final class Opening {
         Board board = new Board(record.startSfen());
         try {
             int limit = Math.min(Math.min(60, through), record.length());
+            int strategyPly = Math.min(limit, RANGING_LIMIT);
             for (int ply = 0; ply <= limit; ply++) {
                 if (ply > 0) {
                     int move = record.move(ply - 1);
@@ -36,6 +41,7 @@ public final class Opening {
                 for (int side = 0; side < 2; side++) {
                     result.observeShape(position, side, ply);
                 }
+                if (ply == strategyPly) result.classifyStrategy(position, ply);
             }
             return result;
         } finally {
@@ -62,8 +68,22 @@ public final class Opening {
         }
         if (piece == 6 && target == 1 && file == 3 && rank == 4 && exchanged[side]
                 && Math.abs(Move.source(move) - dest) == 9) setCommon("横歩取り", ply);
-        if (piece == 5 && target == 5 && !exchanged[0] && !exchanged[1]
-                && ply <= 24 && common.isEmpty()) setCommon("角換わり", ply);
+        if (piece == Shogi.PieceType.BISHOP.ordinal()) {
+            int home = side == 0 ? Shogi.Square.H8.ordinal() : Shogi.Square.B2.ordinal();
+            if (Move.source(move) == home && rank < 8 && target == 0) bishopAdvanced[side] = true;
+            if (target == piece && ply <= 24 && bishopExchangePly == 0) {
+                bishopExchangePly = ply;
+                if (!exchanged[0] && !exchanged[1] && common.isEmpty()) setCommon("角換わり", ply);
+            }
+        }
+    }
+
+    // Only the static-rook player's original bishop distinguishes the two plans.
+    private void classifyStrategy(Position position, int ply) {
+        if (partial || ranging(0) == ranging(1) || bishopExchangePly != 0) return;
+        int side = ranging(0) ? 1 : 0;
+        if (bishopAdvanced[side]) strategy = "持久戦";
+        else if (ply == RANGING_LIMIT && at(position, side, 88) == 6) strategy = "急戦";
     }
 
     private void setCommon(String label, int ply) { common = label; commonPly = ply; }
@@ -75,7 +95,7 @@ public final class Opening {
 
     private void observeShape(Position p, int side, int ply) {
         String style = "";
-        if (ply <= 32) {
+        if (ply <= RANGING_LIMIT) {
             String[] types = {"中飛車", "四間飛車", "三間飛車", "向かい飛車"};
             for (int f = 5; f <= 8; f++) {
                 if (at(p, side, f * 10 + 8) == 7) style = types[f - 5];
@@ -122,14 +142,19 @@ public final class Opening {
 
     private boolean ranging(int side) { return styles[side].endsWith("飛車"); }
 
+    private String styleName(int side) {
+        return bishopExchangePly != 0 && ranging(side) ? "角交換" + styles[side] : styles[side];
+    }
+
     public String label() {
         String name;
         if (!common.isEmpty() && !ranging(0) && !ranging(1)) name = common;
         else if (styles[0].isEmpty() && styles[1].isEmpty()) return "";
-        else if (styles[0].equals(styles[1])) name = "相" + styles[0];
-        else if (styles[0].isEmpty()) name = "後手" + styles[1];
-        else if (styles[1].isEmpty()) name = "先手" + styles[0];
-        else name = "先手" + styles[0] + "／後手" + styles[1];
+        else if (styles[0].equals(styles[1])) name = "相" + styleName(0);
+        else if (styles[0].isEmpty()) name = "後手" + styleName(1);
+        else if (styles[1].isEmpty()) name = "先手" + styleName(0);
+        else name = "先手" + styleName(0) + "／後手" + styleName(1);
+        if (!strategy.isEmpty()) name += (ranging(0) ? "（後手" : "（先手") + strategy + "）";
         return name + (partial ? "（途中局面からの推定）" : "");
     }
 
@@ -139,7 +164,11 @@ public final class Opening {
         for (int side = 0; side < 2; side++) {
             if (styles[side].isEmpty() && castles[side].isEmpty()) continue;
             text.append(side == 0 ? "\n先手　" : "\n後手　");
-            if (established[side] >= 0) text.append(styles[side]).append("（").append(established[side]).append("手目） ");
+            if (established[side] >= 0) {
+                int ply = established[side];
+                if (ranging(side)) ply = Math.max(ply, bishopExchangePly);
+                text.append(styleName(side)).append("（").append(ply).append("手目） ");
+            }
             if (!castles[side].isEmpty()) text.append("囲い　").append(castles[side]);
         }
         return text.toString();

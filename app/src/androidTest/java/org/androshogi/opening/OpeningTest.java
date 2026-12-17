@@ -29,6 +29,38 @@ public class OpeningTest {
         assertEquals("", Opening.classify(route("2g2f","8c8d"), 2).label());
     }
 
+    @Test public void bishopExchangeAndRookMoveCanOccurInEitherOrder() {
+        GameRecord first = route("7g7f", "3c3d", "8h2b+", "3a2b", "2h6h");
+        assertEquals("角換わり", Opening.classify(first, 4).label());
+        assertEquals("先手角交換四間飛車", Opening.classify(first, 5).label());
+        GameRecord second = route("7g7f", "3c3d", "2g2f", "8b3b", "8h2b+", "3a2b");
+        assertEquals("後手三間飛車", Opening.classify(second, 4).label());
+        assertEquals("後手角交換三間飛車", Opening.classify(second, 6).label());
+        assertTrue(Opening.classify(second, 6).details().contains("後手　角交換三間飛車（5手目）"));
+    }
+
+    @Test public void developmentIncludesMillenniumAndIgnoresRangingPlayersBishop() {
+        GameRecord r = route("7g7f", "3c3d", "2g2f", "4c4d", "2f2e", "2b3c",
+                "5i6h", "8b4b", "8h6f");
+        assertEquals("後手四間飛車", Opening.classify(r, 8).label());
+        assertEquals("後手四間飛車（先手持久戦）", Opening.classify(r, 9).label());
+        GameRecord white = route("7g7f", "3c3d", "6g6f", "2b3c", "2h6h");
+        assertEquals("先手四間飛車（後手持久戦）", Opening.classify(white, 5).label());
+        GameRecord both = route("7g7f", "3c3d", "6g6f", "2b3c", "2h6h", "8b4b");
+        assertEquals("相四間飛車", Opening.classify(both, 6).label());
+    }
+
+    @Test public void quickAttackWaitsForTheOpeningWindowAndDoesNotChangeLater() {
+        GameRecord r = route("7g7f", "3c3d", "2g2f", "4c4d", "2f2e", "2b3c",
+                "5i6h", "8b4b", "6h7h", "5a6b", "5g5f", "6b7b", "3i4h", "7b8b",
+                "7i6h", "7a7b", "4i5h", "3a3b", "6h5g", "3b4c", "3g3f", "9c9d",
+                "9g9f", "5c5d", "4g4f", "5d5e", "1g1f", "1c1d", "3f3e", "6c6d",
+                "4h3g", "7c7d", "8h7g");
+        assertEquals("後手四間飛車", Opening.classify(r, 31).label());
+        assertEquals("後手四間飛車（先手急戦）", Opening.classify(r, 32).label());
+        assertEquals("後手四間飛車（先手急戦）", Opening.classify(r, 33).label());
+    }
+
     @Test public void bishopExchangeKeepsItsLabelWhenWhiteRetreatsTo43() {
         GameRecord r = route(
                 "2g2f", "8c8d", "2f2e", "8d8e", "7g7f", "4a3b", "8h7g", "3c3d", "7i8h", "2b7g+",
