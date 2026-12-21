@@ -29,7 +29,8 @@ public final class MainViewModel extends AndroidViewModel {
 
     void save(Consumer<Boolean> result) {
         SavedGame snapshot = game.snapshot(System.currentTimeMillis());
-        io.execute(() -> result.accept(store.save(snapshot)));
+        boolean scratch = game.isScratchGame();
+        io.execute(() -> result.accept(store.save(snapshot, scratch)));
     }
 
     @Override protected void onCleared() {

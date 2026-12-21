@@ -35,7 +35,9 @@ public final class AppSettings {
     public static final String KEY_ANALYSIS_TIME_MS = "analysis_time_ms";
     public static final String KEY_ANALYSIS_MULTI_PV = "analysis_multipv";
     public static final String KEY_APP_VERSION = "app_version";
-    /** Id of the game shown when the app was last stopped; restored on the next start. */
+    public static final String KEY_STARTUP_SCREEN = "startup_screen";
+    /** The two most recently opened distinct records. Autosaving the same id does not rotate them. */
+    public static final String KEY_PREVIOUS_GAME_ID = "previous_game_id";
     public static final String KEY_LAST_GAME_ID = "last_game_id";
     public static final String KEY_LICENSES = "licenses";
 
@@ -190,8 +192,30 @@ public final class AppSettings {
         return prefs(context).getString(KEY_LAST_GAME_ID, null);
     }
 
-    public static void setLastGameId(Context context, String id) {
-        prefs(context).edit().putString(KEY_LAST_GAME_ID, id).apply();
+    public static boolean restoreOnStartup(Context context) {
+        return !"initial".equals(prefs(context).getString(KEY_STARTUP_SCREEN, "last"));
+    }
+
+    @Nullable
+    public static String previousGameId(Context context, String currentId) {
+        String last = lastGameId(context);
+        if (last != null && !last.equals(currentId)) return last;
+        String previous = prefs(context).getString(KEY_PREVIOUS_GAME_ID, null);
+        return currentId.equals(previous) ? null : previous;
+    }
+
+    public static synchronized void setLastGameId(Context context, String id) {
+        String last = lastGameId(context);
+        if (id.equals(last)) return;
+        prefs(context).edit().putString(KEY_PREVIOUS_GAME_ID, last).putString(KEY_LAST_GAME_ID, id).apply();
+    }
+
+    public static synchronized void forgetGameId(Context context, String id) {
+        SharedPreferences settings = prefs(context);
+        if (id.equals(lastGameId(context))) clearLastGameId(context);
+        if (id.equals(settings.getString(KEY_PREVIOUS_GAME_ID, null))) {
+            settings.edit().remove(KEY_PREVIOUS_GAME_ID).apply();
+        }
     }
 
     public static void clearLastGameId(Context context) {

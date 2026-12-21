@@ -66,6 +66,13 @@
 
     <PreferenceCategory app:title="@string/pref_category_display">
         <ListPreference
+            app:key="startup_screen"
+            app:title="@string/pref_startup_title"
+            app:entries="@array/startup_entries"
+            app:entryValues="@array/startup_values"
+            app:defaultValue="last"
+            app:useSimpleSummaryProvider="true"/>
+        <ListPreference
             app:key="app_theme"
             app:title="@string/pref_theme_title"
             app:entries="@array/theme_entries"

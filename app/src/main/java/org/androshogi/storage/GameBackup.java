@@ -35,7 +35,7 @@ public final class GameBackup {
     }
 
     private static boolean portable(String key) {
-        return key.matches("app_theme|score_perspective|win_rate_scale|engine_(kind|think_time|multipv|threads|hash_mb|fv_scale(_halfkp_[0-9_]+)?)|analysis_(time_ms|multipv)");
+        return key.matches("app_theme|startup_screen|score_perspective|win_rate_scale|engine_(kind|think_time|multipv|threads|hash_mb|fv_scale(_halfkp_[0-9_]+)?)|analysis_(time_ms|multipv)");
     }
 
     private boolean allowed(String key, String value) {
@@ -44,6 +44,7 @@ public final class GameBackup {
         }
         int values = switch (key) {
             case "app_theme" -> R.array.theme_values;
+            case "startup_screen" -> R.array.startup_values;
             case "score_perspective" -> R.array.score_perspective_values;
             case "engine_kind" -> R.array.engine_kind_values;
             case "engine_think_time" -> R.array.think_time_values;

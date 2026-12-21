@@ -58,9 +58,24 @@ public class EngineSettingsTest {
     }
 
     private static String[] keys() {
-        return new String[] {AppSettings.KEY_ENGINE_KIND, AppSettings.KEY_FV_SCALE,
+        return new String[] {AppSettings.KEY_STARTUP_SCREEN, AppSettings.KEY_ENGINE_KIND, AppSettings.KEY_FV_SCALE,
                 AppSettings.KEY_FV_SCALE + "_" + EngineKind.HALFKP_512X2_8_64.id(),
                 AppSettings.KEY_FV_SCALE + "_" + EngineKind.HALFKP_768X2_16_64.id()};
+    }
+
+    @Test
+    public void startupPreferenceDefaultsToLastAndCanBeChanged() {
+        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+            scenario.onActivity(activity -> {
+                SettingsFragment fragment = fragment(activity);
+                ListPreference startup = fragment.findPreference(AppSettings.KEY_STARTUP_SCREEN);
+                assertEquals("前回の棋譜", startup.getEntry().toString());
+                assertTrue(AppSettings.restoreOnStartup(context));
+                select(fragment, AppSettings.KEY_STARTUP_SCREEN, "initial");
+                assertEquals("将棋の初期配置", startup.getEntry().toString());
+                assertFalse(AppSettings.restoreOnStartup(context));
+            });
+        }
     }
 
     @Test

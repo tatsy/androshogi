@@ -52,6 +52,23 @@ public class GameStoreCollectionsTest {
         return new SavedGame(gameId, 100, 200, record, new GameAnalysis(record));
     }
 
+    @Test public void repeatedSaveAndDeletionRespectThePreviousGame() {
+        assertTrue(store.save(game(id)));
+        assertTrue(store.save(game(otherId)));
+        assertTrue(store.save(game(otherId)));
+        assertEquals(id, AppSettings.previousGameId(context, otherId));
+        assertTrue(store.delete(id));
+        assertNull(AppSettings.previousGameId(context, otherId));
+        assertEquals(otherId, AppSettings.lastGameId(context));
+    }
+
+    @Test public void emptyingAnExistingGamePersistsTheEdit() {
+        assertTrue(store.save(game(id)));
+        GameRecord empty = new GameRecord(org.androshogi.shogi.Shogi.STARTING_SFEN, "先手", "後手");
+        assertTrue(store.save(new SavedGame(id, 100, 300, empty, new GameAnalysis(empty)), true));
+        assertFalse(store.load(id).record.hasMoves());
+    }
+
     @Test public void failedSaveKeepsPreviousGameAndRetryKeepsBranches() throws Exception {
         assertTrue(store.save(game(otherId)));
         File target = new File(context.getFilesDir(), "games/" + id + ".json");

@@ -75,6 +75,7 @@ import java.util.concurrent.ExecutorService;
 
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
+    private static final String STATE_EMPTY_BOARD = "empty_board";
 
     private BoardView boardView;
     private VariationDialog variation;
@@ -320,9 +321,25 @@ public class MainActivity extends AppCompatActivity {
 
         applyDisplaySettings();
 
-        // Restore the previous game first, then handle a KIF that launched the app.
-        // On recreation the intent has already been handled.
-        if (initialGameLoadPending) loadInitialGame(savedInstanceState == null ? getIntent() : null);
+        // Apply the startup preference once, never when returning from Settings or rotating.
+        if (initialGameLoadPending) {
+            Intent incoming = savedInstanceState == null ? getIntent() : null;
+            boolean resume = savedInstanceState == null ? AppSettings.restoreOnStartup(this)
+                    : !savedInstanceState.getBoolean(STATE_EMPTY_BOARD);
+            if (resume) {
+                loadInitialGame(incoming);
+            } else {
+                initialGameLoadPending = model.restoring = false;
+                handleIncomingIntent(incoming);
+            }
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        // An untouched board has no file of its own to reload after process death.
+        outState.putBoolean(STATE_EMPTY_BOARD, !initialGameLoadPending && game.isScratchGame());
     }
 
     @Override
@@ -589,6 +606,9 @@ public class MainActivity extends AppCompatActivity {
             int itemId = item.getItemId();
             if (itemId == R.id.new_game) {
                 newGame();
+                return true;
+            } else if (itemId == R.id.previous_game) {
+                openPreviousGame();
                 return true;
             } else if (itemId == R.id.edit_player_names) {
                 editGameInformation();
@@ -898,14 +918,26 @@ public class MainActivity extends AppCompatActivity {
         showRecord();
     }
 
-    /**
-     * Shows a saved game. The one on the board was already written when this
-     * activity stopped for the list, so nothing is saved here.
-     */
+    private void openPreviousGame() {
+        if (!requireIdleNavigation()) return;
+        saveGame(() -> {
+            // Resolve after pending writes, including the first save of a new game.
+            String id = AppSettings.previousGameId(this, game.id());
+            if (id == null) {
+                Toast.makeText(this, R.string.no_previous_game, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            openSavedGame(id);
+        });
+    }
+
+    /** Both the game list and the previous-game action save before switching. */
     private void openSavedGame(String id) {
         final long requestGeneration = ++gameLoadGeneration;
         initialGameLoadPending = model.restoring = false;
         final String previousId = game.id();
+        final long version = game.record().editVersion();
+        final long node = game.record().currentNodeId();
         final boolean deletePreviousScratch = game.isScratchGame() && !id.equals(previousId);
 
         io.execute(() -> {
@@ -914,6 +946,8 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || requestGeneration != gameLoadGeneration) {
                     return;
                 }
+                if (version != game.record().editVersion() || node != game.record().currentNodeId()
+                        || !requireIdleNavigation()) return;
                 if (saved == null) {
                     Toast.makeText(this, R.string.game_list_open_failed, Toast.LENGTH_SHORT).show();
                     return;

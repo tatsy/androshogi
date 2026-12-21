@@ -61,12 +61,18 @@ public final class GameStore {
 
     /** Writes the game and remembers it as the one to reopen. */
     public boolean save(SavedGame game) {
+        return save(game, false);
+    }
+
+    /** Skip a new, untouched board. An existing record edited back to zero moves still needs writing. */
+    public boolean save(SavedGame game, boolean scratch) {
         synchronized (WRITE_LOCK) {
             try {
+                File target = fileFor(game.id);
+                if (scratch && !target.exists()) return true;
                 if (!dir.isDirectory() && !dir.mkdirs()) {
                     throw new IOException("cannot create " + dir);
                 }
-                File target = fileFor(game.id);
                 // A detached gameplay snapshot may predate a move between collections.
                 // The on-disk flag remains authoritative; new records start in history.
                 boolean saved = target.exists() && GameJson.isSaved(readText(target));
@@ -176,9 +182,7 @@ public final class GameStore {
         synchronized (WRITE_LOCK) {
             File file = fileFor(id);
             boolean deleted = !file.exists() || file.delete();
-            if (deleted && id.equals(AppSettings.lastGameId(context))) {
-                AppSettings.clearLastGameId(context);
-            }
+            if (deleted) AppSettings.forgetGameId(context, id);
             if (!deleted) {
                 Log.w(TAG, "Failed to delete game " + id);
             }

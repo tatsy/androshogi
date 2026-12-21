@@ -87,6 +87,17 @@
 
     <!-- 新規 -->
     <string name="new_game">新規</string>
+    <string name="previous_game">前回の棋譜</string>
+    <string name="no_previous_game">前回の棋譜がありません</string>
+    <string name="pref_startup_title">起動時の画面</string>
+    <string-array name="startup_entries">
+        <item>@string/previous_game</item>
+        <item>将棋の初期配置</item>
+    </string-array>
+    <string-array name="startup_values" translatable="false">
+        <item>last</item>
+        <item>initial</item>
+    </string-array>
     <string name="new_game_done">初期局面に戻しました</string>
 
     <!-- 棋譜一覧 -->
