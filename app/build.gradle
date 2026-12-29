@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace 'org.androshogi'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "org.androshogi"
         minSdk 29
-        targetSdk 34
+        targetSdk 36
         // 公式ビルドは Actions がリリースタグから計算した値を渡す。
         versionCode = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
         // 設定画面が表示するバージョン。ワークフローが -PappVersionName で渡す
@@ -32,7 +32,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments '-DCMAKE_VERBOSE_MAKEFILE=ON'
+                arguments '-DCMAKE_VERBOSE_MAKEFILE=ON', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
             }
         }
     }

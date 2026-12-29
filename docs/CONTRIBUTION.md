@@ -23,7 +23,7 @@
 | ツール・設定 | バージョン |
 | --- | --- |
 | JDK | 17（Gradle daemon も `gradle/gradle-daemon-jvm.properties` で固定） |
-| Android SDK Platform / compileSdk / targetSdk | 34 |
+| Android SDK Platform / compileSdk / targetSdk | 36 |
 | Android SDK Build Tools | 36.0.0 |
 | 最低 Android API / minSdk | 29 |
 | NDK | 27.2.12479018 |
@@ -156,6 +156,7 @@ ANDROID_SDK_ROOT=/path/to/Android/sdk bash tools/build_yaneuraou.sh
 ```
 
 NDK は既定で `27.2.12479018`、対象 API は `android-29` です。
+NDK r27 の可変ページサイズ対応を CMake と ndk-build の両方で有効にしています。エンジンを更新したときは APK を再生成し、Linux で `bash tools/check_apk_pages.sh app/build/outputs/apk/debug/app-debug.apk` を実行してください。ZIP 内の配置と全 `.so` の ELF LOAD セグメントのアライメントを確認します。
 変更する場合は `NDK_VERSION` と `APP_PLATFORM` を環境変数で指定します。
 スクリプトは Python 3 と `ndk-build` を使い、次の3構造を両 ABI 向けに生成します。
 各ビルドの並列数は `JOBS`（既定値4）で指定します。例えば `JOBS=2` で並列数を2に制限できます。

@@ -12,7 +12,7 @@
         android:roundIcon="@mipmap/app_icon"
         android:supportsRtl="true"
         android:theme="@style/Theme.Androshogi"
-        tools:targetApi="34">
+        tools:targetApi="36">
         <!-- singleTask: a KIF shared from another app reaches the running
              instance through onNewIntent instead of starting a second one
              with its own engine process. -->

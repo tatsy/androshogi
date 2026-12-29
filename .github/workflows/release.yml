@@ -147,7 +147,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-34" \
+            "platforms;android-36" \
             "build-tools;36.0.0" \
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
@@ -206,6 +206,8 @@ jobs:
             ls -l app/build/outputs/apk/release/ || true
             exit 1
           fi
+
+          bash tools/check_apk_pages.sh "${apks[0]}"
 
           # Belt and braces: the APK must carry this ABI's libraries and no other.
           packaged=$(unzip -Z1 "${apks[0]}" 'lib/*' | cut -d/ -f2 | sort -u | tr '\n' ' ')

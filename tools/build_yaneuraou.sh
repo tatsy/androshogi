@@ -79,6 +79,7 @@ for ARCH in "${ARCHS[@]}"; do
             "NDK_APPLICATION_MK=$YANEURAOU_DIR/script/jni/Application.mk"
             "APP_ABI=$ARCH"
             "APP_PLATFORM=$APP_PLATFORM"
+            "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true"
             "YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE"
             "ENGINE_NAME=$ENGINE_NAME"
             "EXTRA_CPPFLAGS=-DNNUE_ARCHITECTURE_HEADER=\\\"architectures/${TYPE}.h\\\""

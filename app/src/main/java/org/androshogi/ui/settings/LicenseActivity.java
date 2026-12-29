@@ -3,6 +3,7 @@ package org.androshogi.ui.settings;
 import org.androshogi.R;
 
 import android.os.Bundle;
+import org.androshogi.ui.WindowInsets;
 import android.widget.TextView;
 
 import androidx.annotation.RawRes;
@@ -22,6 +23,7 @@ public class LicenseActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowInsets.apply(this);
         setContentView(R.layout.activity_license);
 
         TextView text = findViewById(R.id.license_text);

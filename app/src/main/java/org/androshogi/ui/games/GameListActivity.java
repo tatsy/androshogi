@@ -7,6 +7,7 @@ import org.androshogi.storage.GameSummary;
 
 import android.content.Intent;
 import android.os.Bundle;
+import org.androshogi.ui.WindowInsets;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -80,6 +81,7 @@ public class GameListActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowInsets.apply(this);
         setContentView(R.layout.activity_game_list);
 
         Toolbar toolbar = findViewById(R.id.toolbar);
