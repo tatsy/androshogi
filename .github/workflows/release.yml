@@ -2,7 +2,7 @@ name: Release
 
 # Two ways in. A v* tag is a real release and is cut from main only: a tag
 # whose commit is not contained in main fails in the verify job, before any
-# build runner is started. A manual run is a build to try on a device, is
+# build runner is started. Manual APK builds are for device testing. Each is
 # saved as a draft tagged build-YYYYMMDD-<コミットの先頭6桁>, and may come
 # from any branch. The date is the build date in Asia/Tokyo.
 on:
@@ -10,6 +10,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      play_bundle:
+        description: Google Play 用の AAB のみ作成（APK・GitHub Release は作成しません）
+        type: boolean
+        default: false
 
 # Only the publish job needs to write; the build jobs just read the repo.
 permissions:
@@ -19,7 +24,16 @@ env:
   ABIS: arm64-v8a x86_64
 
 jobs:
+  play:
+    if: github.event_name == 'workflow_dispatch' && inputs.play_bundle
+    uses: ./.github/workflows/google-play.yml
+    secrets:
+      KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+      KEY_SHA256: ${{ secrets.KEY_SHA256 }}
+      KEY_PASS: ${{ secrets.KEY_PASS }}
+
   verify:
+    if: github.event_name == 'push' || !inputs.play_bundle
     name: Check the commit and name the release
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -159,25 +173,8 @@ jobs:
         env:
           KEY_BASE64: ${{ secrets.KEY_BASE64 }}
           KEY_SHA256: ${{ secrets.KEY_SHA256 }}
-        run: |
-          set -euo pipefail
-          : "${KEY_BASE64:?KEY_BASE64 is missing}"
-          : "${KEY_SHA256:?KEY_SHA256 is missing}"
+        run: bash tools/restore_keystore.sh
 
-          umask 077
-          keystore="$RUNNER_TEMP/androshogi-release.jks"
-          printf '%s' "$KEY_BASE64" | base64 --decode > "$keystore"
-
-          if ! printf '%s  %s\n' "$KEY_SHA256" "$keystore" |
-              sha256sum --check --status; then
-            echo "::error::Restored keystore SHA-256 does not match KEY_SHA256"
-            exit 1
-          fi
-
-      # The engine is ~65 MB per ABI, so one APK carrying both would be about
-      # 130 MB. -PtargetAbi narrows ndk.abiFilters to this job's ABI; each
-      # matrix job has its own workspace, so nothing from another ABI can
-      # leak into the output.
       # 設定画面のバージョンをタグ名にして、リリースページの表示と一致させる。
       - name: Build the release APK
         env:

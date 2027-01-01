@@ -10,10 +10,10 @@ android {
         applicationId "org.androshogi"
         minSdk 29
         targetSdk 36
-        // 公式ビルドは Actions がリリースタグから計算した値を渡す。
+        // Actions が APK にはタグ順、Play には実行番号から計算した値を渡す。
         versionCode = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
         // 設定画面が表示するバージョン。ワークフローが -PappVersionName で渡す
-        // （タグ付きのビルドならタグ名、それ以外はコミット SHA の先頭 6 桁）。
+        // （タグ名、手動ビルド名、またはコミット SHA の先頭 6 桁）。
         // 手元のビルドは何のコミットのものとも言えないので "dev" のままにする。
         versionName = (project.findProperty('appVersionName') ?: 'dev').toString()
 
@@ -82,6 +82,13 @@ android {
     }
     ndkVersion '27.2.12479018'
     buildToolsVersion '36.0.0'
+}
+
+// Play splits must extract the executable engines into nativeLibraryDir too.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackagingFromBundle.set(true)
+    }
 }
 
 dependencies {

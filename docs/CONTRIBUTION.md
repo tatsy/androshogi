@@ -221,9 +221,41 @@ RC は対応する正式版と同じ番号、手動ビルドは次の正式版�
 - Release workflow の配布説明を README と合わせ、同梱エンジンのビルド情報はこの CONTRIBUTION へリンクする
 - 最終バイナリのソースが取得できること、評価関数を同梱していないことを確認する
 
+### Google Play 用の AAB
+
+[Release](../.github/workflows/release.yml) を手動実行するときに `play_bundle` を有効にすると、
+[Google Play Build](../.github/workflows/google-play.yml) だけが動きます。
+APK の配布や GitHub Release の作成、Play Console への送信は行いません。
+既定ブランチに入力欄がまだない場合も、リポジトリで次のコマンドを使えます。
+
+```sh
+gh workflow run release.yml --ref dev -f play_bundle=true
+```
+
+1. 実行結果の **Artifacts** から `androshogi-play-<番号>` をダウンロードし、ZIP を展開します。保持期間は14日です。
+2. Play Console でパッケージ名が `org.androshogi` であることを確認し、テストトラックの新しいリリースに展開した `.aab` を指定します。
+3. 初回の Play App Signing 設定では署名鍵を確認します。既存の GitHub 配布版を Play 版で上書き更新する場合は、同じアプリ署名鍵とより大きな versionCode が必要です。Google が新しいアプリ署名鍵を生成すると、既存版はそのまま更新できません。入れ替え前に棋譜のバックアップを取ってください。
+
+Play の `versionCode` は 1000 に Release ワークフローの実行番号を加えた値、`versionName` は `play-<番号>` です。
+欠番は問題ありません。同じ実行の再試行では番号が変わらないため、次の提出には新しく手動実行してください。
+GitHub APK は従来のタグ順で採番するため、Play 版をインストールした後に番号の小さい APK を上書きすることはできません。
+
+AAB のアップロード署名には既存の通常版 APK 用の鍵を使います。
+CI では署名者・パッケージ名・バージョンを検証し、bundletool で端末別 APK を生成します。
+両 ABI の盤面ライブラリと3種類の NNUE エンジン、16 KB 対応と `extractNativeLibs` を検査します。
+ローカルで再現する場合は下記の署名用環境変数と、ワークフローに記載した版・ハッシュの bundletool を用意してください。
+
+```sh
+export VERSION_CODE=1001 VERSION_NAME=play-1001
+export BUNDLETOOL_JAR=/path/to/bundletool-all-1.18.3.jar
+export EXPECTED_CERT_SHA256=095aae6d758a3568a8be25b2df21d5e7e9861109b892d96a30a1cbe2b149db10
+./gradlew -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" bundleRelease
+bash tools/check_play_bundle.sh app/build/outputs/bundle/release/app-release.aab
+```
+
 ### 手動ビルドと署名
 
-タグを作らずに端末で試す場合は、Actions の `Release` を対象ブランチで手動実行します。
+タグを作らずに端末で試す場合は、Actions の `Release` を対象ブランチで `play_bundle` をオフにして手動実行します。
 日本時間の日付とコミット先頭6桁を使う `build-YYYYMMDD-<sha6>` の Draft Release に、通常版と debug 版の APK を添付します。
 任意のブランチから実行でき、Draft は書き込み権限のあるアカウントで取得します。
 同じ日・同じコミットの再実行は同じ Draft を置き換えます。ソースへのリンクはコミットを使います。
