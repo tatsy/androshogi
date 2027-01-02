@@ -1,0 +1,34 @@
+---
+title: Android で将棋の棋譜検討
+description: AndroShogi は、やねうら王と NNUE を使って端末上で将棋の対局を振り返る Android アプリです。
+template: splash
+hero:
+  title: AndroShogi
+  tagline: |
+    <strong>あの一手を、もう一度。</strong>
+    やねうら王と NNUE を使った、<br />Android 向けの将棋検討アプリです。
+  image:
+    file: ../../assets/shogi.svg
+  actions:
+    - text: はじめに
+      link: ./getting-started/
+      icon: right-arrow
+    - text: APK を入手
+      link: https://github.com/tatsy/androshogi/releases
+      icon: download
+      variant: secondary
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="棋譜を読み込む" icon="open-book">
+    KIF で対局を一手ずつ再生。SFEN を貼り付ければ、気になる局面から始められます。
+  </Card>
+  <Card title="勝負所を探す" icon="magnifier">
+    勝率グラフで形勢が動いた場面を見つけ、候補手とその先の読み筋を確認できます。
+  </Card>
+  <Card title="別の手を試す" icon="code-branch">
+    盤上で違う手を指すと、そこから手順が分岐します。本譜を残したまま、指し方を比べられます。
+  </Card>
+</CardGrid>

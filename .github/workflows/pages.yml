@@ -1,0 +1,27 @@
+name: Build website
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pages
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: pages/.nvmrc
+          cache: npm
+          cache-dependency-path: pages/package-lock.json
+      - run: npm ci
+      - run: npm run build

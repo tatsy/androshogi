@@ -76,6 +76,24 @@ APK と Android Test のレポートは Actions のアーティファクトか�
 - 評価関数未設定・エンジン起動失敗・予期せぬ終了時の表示と、操作可能な状態への復帰
 - 盤反転、長文コメント、メニューのスクロール、テーマ、最終 APK の署名・バージョン
 
+## アプリ紹介サイト
+
+`pages/` に Astro と Starlight のサイトがあります。Node.js のバージョンは
+`pages/.nvmrc` に合わせてください。
+
+```sh
+cd pages
+npm ci
+npm run dev
+```
+
+開発サーバーの既定の URL は `http://localhost:4321/androshogi/` です。
+トップページは `src/content/docs/index.mdx`、ガイドは同じディレクトリの Markdown で編集します。
+`npm run build` で `dist/` に静的サイトを生成し、`npm run preview` で確認できます。
+
+`.github/workflows/pages.yml` はブランチへの push、Pull Request、手動実行で
+ビルドを確認します。サイトの公開は行いません。
+
 ## アプリの構成
 
 Java の名前空間は `org.androshogi` です。局面管理と合法手生成は cshogi を JNI で呼び出し、
